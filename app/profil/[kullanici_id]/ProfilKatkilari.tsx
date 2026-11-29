@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
 import { supabase } from "@/lib/supabase";
 
-type Profil = { kullanici_id: string; takma_ad: string | null; avatar_url: string | null };
+type Profil = { kullanici_id: string; takma_ad: string | null; avatar_url: string | null; biyografi?: string | null; ad?: string | null };
 type Soru = { id: string; ders: string; konu: string; baslik: string; aciklama: string | null; olusturma_tarihi: string };
 type Anlatim = { id: string; soru_id: string; icerik: string; olusturma_tarihi: string };
 
@@ -17,109 +18,124 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
   const [anlatimlar, setAnlatimlar] = useState<Anlatim[]>([]);
   const [soruToplami, setSoruToplami] = useState(0);
   const [anlatimToplami, setAnlatimToplami] = useState(0);
-  const [oySayisi, setOySayisi] = useState(0);
+  const [takipciSayisi, setTakipciSayisi] = useState(0);
+  const [takipEdilenSayisi, setTakipEdilenSayisi] = useState(0);
+  const [takipEdiyor, setTakipEdiyor] = useState(false);
+  const [takipIslemi, setTakipIslemi] = useState(false);
+  const [qrAcik, setQrAcik] = useState(false);
+  const [aktifSekme, setAktifSekme] = useState<"anlatimlar" | "sorular">("anlatimlar");
   const [yukleniyor, setYukleniyor] = useState(true);
   const [hata, setHata] = useState("");
+  const icerikRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let aktif = true;
     async function getir() {
       const { data: oturum } = await supabase.auth.getUser();
-      if (!oturum.user) {
-        router.replace("/giris");
-        return;
-      }
-      setBenimId(oturum.user.id);
-      const [profilSonucu, soruSonucu, anlatimSonucu, anlatimIdleriSonucu] = await Promise.all([
-        supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url").eq("kullanici_id", kullaniciId).maybeSingle(),
+      if (!oturum.user) { router.replace("/giris"); return; }
+      const uid = oturum.user.id;
+      setBenimId(uid);
+      const [profilSonucu, soruSonucu, anlatimSonucu, takipciler, takipEdilenler, benimTakibim] = await Promise.all([
+        supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url, biyografi, ad").eq("kullanici_id", kullaniciId).maybeSingle(),
         supabase.from("sorular").select("id, ders, konu, baslik, aciklama, olusturma_tarihi", { count: "exact" }).eq("kullanici_id", kullaniciId).order("olusturma_tarihi", { ascending: false }).limit(100),
         supabase.from("anlatimlar").select("id, soru_id, icerik, olusturma_tarihi", { count: "exact" }).eq("kullanici_id", kullaniciId).order("olusturma_tarihi", { ascending: false }).limit(100),
-        supabase.from("anlatimlar").select("id").eq("kullanici_id", kullaniciId).limit(1000),
+        supabase.from("profil_takipleri").select("takip_eden_id", { count: "exact", head: true }).eq("takip_edilen_id", kullaniciId),
+        supabase.from("profil_takipleri").select("takip_edilen_id", { count: "exact", head: true }).eq("takip_eden_id", kullaniciId),
+        supabase.from("profil_takipleri").select("takip_eden_id").eq("takip_eden_id", uid).eq("takip_edilen_id", kullaniciId).maybeSingle(),
       ]);
       if (!aktif) return;
-      if (profilSonucu.error || soruSonucu.error || anlatimSonucu.error || anlatimIdleriSonucu.error) {
-        setHata("Profil katkıları yüklenemedi. Biraz sonra tekrar dene.");
-        setYukleniyor(false);
-        return;
-      }
-      if (!profilSonucu.data) {
-        setHata("Bu kullanıcı profili bulunamadı.");
-        setYukleniyor(false);
-        return;
-      }
-      const anlatimIdleri = anlatimIdleriSonucu.data?.map(({ id }) => id) ?? [];
-      const oySonucu = anlatimIdleri.length
-        ? await supabase.from("oylar").select("anlatim_id", { count: "exact", head: true }).in("anlatim_id", anlatimIdleri)
-        : { count: 0, error: null };
-      if (oySonucu.error) {
-        setHata("Profil katkıları yüklenemedi. Biraz sonra tekrar dene.");
-        setYukleniyor(false);
-        return;
-      }
-      const kisiSorulari = (soruSonucu.data ?? []) as Soru[];
-      const kisiAnlatimlari = (anlatimSonucu.data ?? []) as Anlatim[];
+      if (profilSonucu.error || soruSonucu.error || anlatimSonucu.error) { setHata("Profil yüklenemedi. Gerekli veritabanı migration'larının çalıştırıldığını kontrol et."); setYukleniyor(false); return; }
+      if (!profilSonucu.data) { setHata("Bu kullanıcı profili bulunamadı."); setYukleniyor(false); return; }
       setProfil(profilSonucu.data as Profil);
-      setSorular(kisiSorulari);
-      setAnlatimlar(kisiAnlatimlari);
+      setSorular((soruSonucu.data ?? []) as Soru[]);
+      setAnlatimlar((anlatimSonucu.data ?? []) as Anlatim[]);
       setSoruToplami(soruSonucu.count ?? 0);
       setAnlatimToplami(anlatimSonucu.count ?? 0);
-      setOySayisi(oySonucu.count ?? 0);
+      setTakipciSayisi(takipciler.count ?? 0);
+      setTakipEdilenSayisi(takipEdilenler.count ?? 0);
+      setTakipEdiyor(!!benimTakibim.data);
       setYukleniyor(false);
     }
     void getir();
     return () => { aktif = false; };
   }, [kullaniciId, router]);
 
+  async function takipDegistir() {
+    if (!benimId || benimId === kullaniciId || takipIslemi) return;
+    setTakipIslemi(true);
+    const onceki = takipEdiyor;
+    setTakipEdiyor(!onceki);
+    setTakipciSayisi((n) => n + (onceki ? -1 : 1));
+    const sonuc = onceki
+      ? await supabase.from("profil_takipleri").delete().eq("takip_eden_id", benimId).eq("takip_edilen_id", kullaniciId)
+      : await supabase.from("profil_takipleri").insert({ takip_eden_id: benimId, takip_edilen_id: kullaniciId });
+    if (sonuc.error) { setTakipEdiyor(onceki); setTakipciSayisi((n) => n + (onceki ? 1 : -1)); setHata("Takip işlemi kaydedilemedi. Migration'ın uygulanmış olduğunu kontrol et."); }
+    setTakipIslemi(false);
+  }
+
+  const profilUrl = typeof window === "undefined" ? "" : `${window.location.origin}/profil/${kullaniciId}`;
+
+  function sekmeyeGit(sekme: "anlatimlar" | "sorular") {
+    setAktifSekme(sekme);
+    const alan = icerikRef.current;
+    if (alan) alan.scrollTo({ left: sekme === "anlatimlar" ? 0 : alan.clientWidth, behavior: "smooth" });
+  }
+
   const tarihYaz = (tarih: string) => new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium" }).format(new Date(tarih));
+  const benimProfilim = benimId === kullaniciId;
 
-  return (
-    <main data-app-theme="light" className="mx-auto min-h-dvh w-full max-w-6xl px-4 pt-6 pb-28 text-slate-100 sm:px-6 sm:pt-10 xl:px-8">
-      {yukleniyor ? <p className="py-16 text-center text-slate-400">Profil yükleniyor…</p> : hata ? <p role="alert" className="rounded-2xl border border-rose-300/20 bg-rose-300/10 p-5 text-rose-200">{hata}</p> : profil && (
-        <>
-          <header className="flex flex-col gap-5 border-b border-slate-200 pb-7 sm:flex-row sm:items-center sm:gap-8 sm:pb-8">
-            <span className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-100 text-3xl font-semibold text-cyan-800 sm:h-36 sm:w-36">
-              {profil.avatar_url ? <img src={profil.avatar_url} alt="" className="h-full w-full object-cover" /> : profil.takma_ad?.[0]?.toLocaleUpperCase("tr-TR") ?? "?"}
-            </span>
-            <div className="min-w-0 flex-1">
-              <h1 className="break-words text-3xl font-bold tracking-tight text-slate-900">@{profil.takma_ad ?? "isimsiz"}</h1>
-              <div className="mt-5 flex flex-wrap gap-x-8 gap-y-2 text-sm text-slate-700" aria-label="Katkı istatistikleri">
-                <span><strong className="font-bold text-slate-900">{soruToplami}</strong> soru</span>
-                <span><strong className="font-bold text-slate-900">{anlatimToplami}</strong> anlatım</span>
-                <span><strong className="font-bold text-slate-900">{oySayisi}</strong> faydalı oy</span>
-              </div>
-              <p className="mt-3 text-sm text-slate-500">Topluluğa yaptığı paylaşımlar</p>
-            </div>
-            {benimId !== profil.kullanici_id && <Link href={`/mesajlar?kullanici=${profil.kullanici_id}`} className="inline-flex min-h-11 items-center justify-center self-start rounded-full bg-cyan-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-cyan-800 sm:ml-auto">Mesaj gönder</Link>}
-          </header>
-
-          <div className="mt-5 grid gap-8 xl:grid-cols-2">
-            <section className="min-w-0">
-              <h2 className="mb-2 border-b border-slate-200 pb-3 text-xl font-semibold text-slate-900">Soruları</h2>
-              <div className="divide-y divide-slate-200">
-                {sorular.length ? sorular.map((soru) => (
-                  <Link key={soru.id} href={`/sorular?soru=${soru.id}#soru-${soru.id}`} className="block py-5 transition hover:bg-cyan-50/70">
-                    <p className="text-xs text-cyan-200">{soru.ders} · {soru.konu} · {tarihYaz(soru.olusturma_tarihi)}</p>
-                    <h3 className="mt-2 break-words font-semibold">{soru.baslik}</h3>
-                    {soru.aciklama && <p className="mt-2 line-clamp-3 whitespace-pre-wrap text-sm leading-6 text-slate-400">{soru.aciklama}</p>}
-                  </Link>
-                )) : <p className="py-6 text-sm text-slate-500">Henüz soru paylaşmamış.</p>}
-              </div>
-            </section>
-
-            <section className="min-w-0">
-              <h2 className="mb-2 border-b border-slate-200 pb-3 text-xl font-semibold text-slate-900">Anlatımları</h2>
-              <div className="divide-y divide-slate-200">
-                {anlatimlar.length ? anlatimlar.map((anlatim) => (
-                  <Link key={anlatim.id} href={`/sorular?anlatim=${anlatim.id}#anlatim-${anlatim.id}`} className="block py-5 transition hover:bg-cyan-50/70">
-                    <p className="text-xs text-slate-500">{tarihYaz(anlatim.olusturma_tarihi)}</p>
-                    <p className="mt-2 line-clamp-5 whitespace-pre-wrap break-words text-sm leading-6 text-slate-200">{anlatim.icerik}</p>
-                  </Link>
-                )) : <p className="py-6 text-sm text-slate-500">Henüz anlatım paylaşmamış.</p>}
-              </div>
-            </section>
+  return <main data-app-theme="light" className="mx-auto min-h-dvh w-full max-w-2xl px-4 pt-4 pb-28 text-slate-100 sm:px-6">
+    {yukleniyor ? <p className="py-16 text-center text-slate-400">Profil yükleniyor…</p> : hata && !profil ? <p role="alert" className="rounded-2xl border border-rose-300/20 bg-rose-300/10 p-5 text-rose-200">{hata}</p> : profil && <>
+      <header className="flex items-center gap-5 py-5 sm:gap-10">
+        <span className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-blue-500 bg-slate-800 text-3xl font-bold text-white sm:h-32 sm:w-32">
+          {profil.avatar_url ? <img src={profil.avatar_url} alt={`${profil.takma_ad ?? "Kullanıcı"} profil fotoğrafı`} className="h-full w-full object-cover" /> : profil.takma_ad?.[0]?.toLocaleUpperCase("tr-TR") ?? "?"}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-3"><h1 className="truncate text-xl font-semibold">{profil.ad || "İsimsiz"}</h1>{benimProfilim && <span className="rounded-full bg-white/5 px-3 py-1 text-xs text-slate-400">Profilim</span>}</div>
+          <div className="mt-4 flex justify-between gap-2 text-center text-xs sm:max-w-md sm:justify-start sm:gap-8 sm:text-sm">
+            <span><strong className="block text-base text-white sm:inline">{anlatimToplami}</strong><span className="sm:ml-1">anlatım</span></span>
+            <span><strong className="block text-base text-white sm:inline">{takipciSayisi}</strong><span className="sm:ml-1">takipçi</span></span>
+            <span><strong className="block text-base text-white sm:inline">{takipEdilenSayisi}</strong><span className="sm:ml-1">takip</span></span>
           </div>
-        </>
-      )}
-    </main>
-  );
+        </div>
+      </header>
+
+      <section className="pb-5">
+        {profil.biyografi && <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-300">{profil.biyografi}</p>}
+        <p className="mt-2 text-xs text-slate-500">{soruToplami} soru · Topluluğa katkıları</p>
+      </section>
+      <div className="grid grid-cols-2 gap-2 pb-5">
+        {benimProfilim ? <>
+          <Link href="/profil/duzenle" className="flex min-h-10 items-center justify-center rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white">Düzenle</Link>
+          <button onClick={() => setQrAcik(true)} className="min-h-10 rounded-lg bg-white/10 px-3 text-sm font-semibold text-white">Profili paylaş</button>
+        </> : <>
+          <button disabled={takipIslemi} onClick={() => void takipDegistir()} className={`min-h-10 rounded-lg px-3 text-sm font-semibold ${takipEdiyor ? "bg-white/10 text-white" : "bg-blue-600 text-white"}`}>{takipEdiyor ? "Takip ediliyor" : "Takip et"}</button>
+          <Link href={`/mesajlar?kullanici=${profil.kullanici_id}`} className="flex min-h-10 items-center justify-center rounded-lg bg-white/10 px-3 text-sm font-semibold text-white">Mesaj</Link>
+        </>}
+      </div>
+
+      <div role="tablist" aria-label="Profil içerikleri" className="grid grid-cols-2 border-y border-white/10">
+        <button role="tab" aria-selected={aktifSekme === "anlatimlar"} onClick={() => sekmeyeGit("anlatimlar")} className={`min-h-12 border-b-2 text-sm font-semibold ${aktifSekme === "anlatimlar" ? "border-blue-400 text-blue-300" : "border-transparent text-slate-500"}`}>Anlatımlar</button>
+        <button role="tab" aria-selected={aktifSekme === "sorular"} onClick={() => sekmeyeGit("sorular")} className={`min-h-12 border-b-2 text-sm font-semibold ${aktifSekme === "sorular" ? "border-blue-400 text-blue-300" : "border-transparent text-slate-500"}`}>Sorular</button>
+      </div>
+      <div ref={icerikRef} onScroll={(e) => { const el=e.currentTarget; setAktifSekme(el.scrollLeft >= el.clientWidth / 2 ? "sorular" : "anlatimlar"); }} className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <section role="tabpanel" className="w-full shrink-0 snap-center divide-y divide-white/10">
+          {anlatimlar.length ? anlatimlar.map((anlatim) => <Link key={anlatim.id} href={`/sorular?anlatim=${anlatim.id}#anlatim-${anlatim.id}`} className="block py-4 hover:bg-white/[0.03]"><p className="text-xs text-slate-500">{tarihYaz(anlatim.olusturma_tarihi)}</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-200">{anlatim.icerik}</p></Link>) : <p className="py-10 text-center text-sm text-slate-500">Henüz anlatım paylaşılmamış.</p>}
+        </section>
+        <section role="tabpanel" className="w-full shrink-0 snap-center divide-y divide-white/10">
+          {sorular.length ? sorular.map((soru) => <Link key={soru.id} href={`/sorular?soru=${soru.id}#soru-${soru.id}`} className="block py-4 hover:bg-white/[0.03]"><p className="text-xs text-blue-300">{soru.ders} · {soru.konu} · {tarihYaz(soru.olusturma_tarihi)}</p><h2 className="mt-2 font-semibold">{soru.baslik}</h2>{soru.aciklama && <p className="mt-2 line-clamp-3 whitespace-pre-wrap text-sm leading-6 text-slate-400">{soru.aciklama}</p>}</Link>) : <p className="py-10 text-center text-sm text-slate-500">Henüz soru paylaşılmamış.</p>}
+        </section>
+      </div>
+      {hata && <p role="alert" className="mt-4 text-sm text-rose-300">{hata}</p>}
+      {qrAcik && <div role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setQrAcik(false); }} className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4">
+        <section role="dialog" aria-modal="true" aria-labelledby="profil-qr-baslik" className="w-full max-w-sm rounded-3xl border border-white/10 bg-[#171922] p-6 text-center shadow-2xl">
+          <h2 id="profil-qr-baslik" className="text-xl font-bold">Profilini paylaş</h2>
+          <p className="mt-2 text-sm text-slate-400">Bu QR kodu taratarak profiline ulaşabilirler.</p>
+          <div className="mx-auto mt-5 inline-flex rounded-2xl bg-white p-4"><QRCodeSVG value={profilUrl} size={220} level="M" includeMargin /></div>
+          <p className="mt-4 truncate text-xs text-slate-500">@{profil.takma_ad}</p>
+          <button onClick={() => setQrAcik(false)} className="mt-5 min-h-11 w-full rounded-xl bg-blue-600 font-semibold text-white">Kapat</button>
+        </section>
+      </div>}
+    </>}
+  </main>;
 }
