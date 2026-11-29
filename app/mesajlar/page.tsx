@@ -7,13 +7,11 @@ import {
   cihazKimliginiOku,
   cihazKimliginiSakla,
   dmAnahtarParmakIzi,
-  dmKimliginiKurtar,
   dmMesajiniCoz,
   dmMesajiniSifrele,
   MESSAGE_PREFIX,
-  yeniDmKimligiOlustur,
 } from "@/lib/dm-encryption";
-import type { DmIdentity, DmKeyBackup } from "@/lib/dm-encryption";
+import type { DmIdentity } from "@/lib/dm-encryption";
 
 type Kisi = {
   kullanici_id: string;
@@ -63,9 +61,6 @@ export default function Mesajlar() {
   const [cevrimiciKullanicilar, setCevrimiciKullanicilar] = useState<Set<string>>(new Set());
   const [karsiYaziyor, setKarsiYaziyor] = useState(false);
   const [titretmeIzni, setTitretmeIzni] = useState(false);
-  const [titretmeAyarYukleniyor, setTitretmeAyarYukleniyor] = useState(true);
-  const [titretmeAyarHatasi, setTitretmeAyarHatasi] = useState("");
-  const [titretmeAyarGuncelleniyor, setTitretmeAyarGuncelleniyor] = useState(false);
   const [titretmeSonuc, setTitretmeSonuc] = useState("");
   const [titretmeGonderiliyor, setTitretmeGonderiliyor] = useState(false);
   const [sikayetMesajiId, setSikayetMesajiId] = useState("");
@@ -75,9 +70,6 @@ export default function Mesajlar() {
   const [sikayetBilgisi, setSikayetBilgisi] = useState("");
   const [sifrelemeDurumu, setSifrelemeDurumu] = useState<"yukleniyor" | "kurulum" | "kilitli" | "hazir" | "hata">("yukleniyor");
   const [sifrelemeHatasi, setSifrelemeHatasi] = useState("");
-  const [sifrelemeParolasi, setSifrelemeParolasi] = useState("");
-  const [sifrelemeParolasiTekrar, setSifrelemeParolasiTekrar] = useState("");
-  const [sifrelemeIslemi, setSifrelemeIslemi] = useState(false);
   const [karsiAnahtar, setKarsiAnahtar] = useState("");
   const [karsiParmakIzi, setKarsiParmakIzi] = useState("");
   const [hata, setHata] = useState("");
@@ -91,6 +83,7 @@ export default function Mesajlar() {
   const sonYaziyorSinyaliRef = useRef(0);
   const karsiYaziyorZamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const titretmeSonGonderimRef = useRef<Record<string, number>>({});
+
 
   useEffect(() => {
     let aktif = true;
@@ -117,11 +110,9 @@ export default function Mesajlar() {
       .select("etkin")
       .eq("kullanici_id", benimId)
       .maybeSingle()
-      .then(({ data, error }) => {
+      .then(({ data }) => {
         if (!etkin) return;
         setTitretmeIzni(data?.etkin ?? false);
-        setTitretmeAyarHatasi(error ? "Titreşim ayarı yüklenemedi. Yeni DM SQL migration'ını çalıştır." : "");
-        setTitretmeAyarYukleniyor(false);
       });
     return () => { etkin = false; };
   }, [benimId]);
@@ -170,25 +161,6 @@ export default function Mesajlar() {
       void supabase.removeChannel(kanal);
     };
   }, [benimId, secilenId, sohbetBasladi, engelDurumu]);
-
-  async function titretmeIzniDegistir(etkin: boolean) {
-    if (!benimId || titretmeAyarGuncelleniyor) return;
-    setTitretmeAyarGuncelleniyor(true);
-    setTitretmeAyarHatasi("");
-    if (etkin && "Notification" in window && Notification.permission === "default") {
-      try { await Notification.requestPermission(); } catch { /* Titreşim ve site içi uyarı izin istemeden de çalışır. */ }
-    }
-    const { error } = await supabase
-      .from("dm_titretme_izinleri")
-      .upsert({ kullanici_id: benimId, etkin, guncelleme_zamani: new Date().toISOString() }, { onConflict: "kullanici_id" });
-    setTitretmeAyarGuncelleniyor(false);
-    if (error) {
-      setTitretmeAyarHatasi("Ayar kaydedilemedi. Yeni DM SQL migration'ının çalıştırıldığını kontrol et.");
-      return;
-    }
-    setTitretmeIzni(etkin);
-    setTitretmeSonuc(etkin ? "Titreşim isteği gönderip almayı kabul ettin." : "Titreşim özelliği kapatıldı.");
-  }
 
   async function titretmeGonder() {
     if (!benimId || !secilenKisi || !titretmeIzni || titretmeGonderiliyor) return;
@@ -297,82 +269,6 @@ export default function Mesajlar() {
     }
   }, []);
 
-  async function sifrelemeyiKur(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!benimId || sifrelemeIslemi) return;
-    if (sifrelemeParolasi.length < 12) {
-      setSifrelemeHatasi("Kurtarma parolası en az 12 karakter olmalı.");
-      return;
-    }
-    if (sifrelemeParolasi !== sifrelemeParolasiTekrar) {
-      setSifrelemeHatasi("İki parola eşleşmiyor.");
-      return;
-    }
-    setSifrelemeIslemi(true);
-    setSifrelemeHatasi("");
-    try {
-      const { kimlik, yedek } = await yeniDmKimligiOlustur(sifrelemeParolasi);
-      const { error } = await supabase.rpc("dm_anahtar_kur", {
-        p_acik_anahtar: kimlik.publicKey,
-        p_tuz: yedek.salt,
-        p_iv: yedek.iv,
-        p_sifreli_ozel_anahtar: yedek.encryptedPrivateKey,
-      });
-      if (error) throw new Error(error.code === "23505"
-        ? "Bu hesapta bir şifreleme anahtarı zaten var. Kurtarma parolanla açmayı dene."
-        : "Şifreleme anahtarı kaydedilemedi. SQL ayarını kontrol et.");
-      dmKimligiRef.current = kimlik;
-      try {
-        await cihazKimliginiSakla(benimId, kimlik);
-      } catch {
-        setSifrelemeHatasi("Anahtar bu tarayıcıda saklanamadı. Bu cihazda her açışında kurtarma parolan gerekecek.");
-      }
-      setSifrelemeDurumu("hazir");
-      setSifrelemeParolasi("");
-      setSifrelemeParolasiTekrar("");
-    } catch (error) {
-      setSifrelemeHatasi(error instanceof Error ? error.message : "Şifreleme kurulamadı.");
-    } finally {
-      setSifrelemeIslemi(false);
-    }
-  }
-
-  async function sifrelemeKilidiniAc(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!benimId || sifrelemeIslemi) return;
-    setSifrelemeIslemi(true);
-    setSifrelemeHatasi("");
-    try {
-      const [publicResult, backupResult] = await Promise.all([
-        supabase.from("dm_acik_anahtarlar").select("acik_anahtar").eq("kullanici_id", benimId).single(),
-        supabase.from("dm_anahtar_yedekleri").select("tuz, iv, sifreli_ozel_anahtar").eq("kullanici_id", benimId).single(),
-      ]);
-      if (publicResult.error || backupResult.error || !publicResult.data || !backupResult.data) {
-        throw new Error("Şifreleme anahtarı yedeği bulunamadı. Supabase SQL ayarını kontrol et.");
-      }
-      const backup: DmKeyBackup = {
-        salt: backupResult.data.tuz,
-        iv: backupResult.data.iv,
-        encryptedPrivateKey: backupResult.data.sifreli_ozel_anahtar,
-      };
-      const kimlik = await dmKimliginiKurtar(sifrelemeParolasi, backup);
-      if (kimlik.publicKey !== publicResult.data.acik_anahtar) {
-        throw new Error("Bu hesapla uyuşan şifreleme anahtarı açılamadı.");
-      }
-      dmKimligiRef.current = kimlik;
-      try {
-        await cihazKimliginiSakla(benimId, kimlik);
-      } catch {
-        setSifrelemeHatasi("Anahtar bu tarayıcıda saklanamadı; şimdilik bu sayfa açıkken mesajlaşabilirsin.");
-      }
-      setSifrelemeDurumu("hazir");
-      setSifrelemeParolasi("");
-    } catch {
-      setSifrelemeHatasi("Kurtarma parolası yanlış olabilir veya anahtar yedeği açılamadı.");
-    } finally {
-      setSifrelemeIslemi(false);
-    }
-  }
 
   useEffect(() => {
     let aktif = true;
@@ -687,65 +583,7 @@ export default function Mesajlar() {
         <h1 className="mt-2 text-3xl font-bold tracking-tight">Mesajların</h1>
       </header>
 
-      <section aria-label="Uçtan uca şifreleme" className="mb-5 border-b border-slate-200 px-1 pb-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-semibold">Uçtan uca mesaj şifrelemesi</h2>
-            <p className="mt-1 text-sm text-slate-400">
-              {sifrelemeDurumu === "hazir" ? "Bu cihaz şifreli mesaj göndermeye hazır." :
-                sifrelemeDurumu === "yukleniyor" ? "Şifreleme anahtarın kontrol ediliyor…" :
-                sifrelemeDurumu === "kurulum" ? "Bu eski hesap için kurtarma parolası belirle. Yeni hesaplarda bu işlem kayıt sırasında yapılır." :
-                    sifrelemeDurumu === "kilitli" ? "Bu cihazda mesajlarını açmak için kurtarma parolanı gir." :
-                      "Şifreleme kurulumu tamamlanamadı."}
-            </p>
-          </div>
-          {sifrelemeDurumu === "hazir" && <span className="rounded-full bg-emerald-300/10 px-3 py-1.5 text-xs font-semibold text-emerald-200">Şifreleme açık</span>}
-        </div>
 
-        {sifrelemeDurumu === "kurulum" && (
-          <form onSubmit={sifrelemeyiKur} className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-            <label className="text-xs font-medium text-slate-300">Kurtarma parolası (en az 12 karakter)
-              <input type="password" autoComplete="new-password" required minLength={12} value={sifrelemeParolasi} onChange={(e) => setSifrelemeParolasi(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-600 bg-slate-950 px-3 text-sm text-white outline-none focus:border-cyan-300" />
-            </label>
-            <label className="text-xs font-medium text-slate-300">Parolayı tekrar gir
-              <input type="password" autoComplete="new-password" required minLength={12} value={sifrelemeParolasiTekrar} onChange={(e) => setSifrelemeParolasiTekrar(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-600 bg-slate-950 px-3 text-sm text-white outline-none focus:border-cyan-300" />
-            </label>
-            <button type="submit" disabled={sifrelemeIslemi} className="min-h-11 rounded-full bg-cyan-300 px-5 text-sm font-semibold text-slate-950 hover:bg-cyan-200 disabled:opacity-50">{sifrelemeIslemi ? "Kuruluyor…" : "Şifrelemeyi kur"}</button>
-          </form>
-        )}
-
-        {sifrelemeDurumu === "kilitli" && (
-          <form onSubmit={sifrelemeKilidiniAc} className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,24rem)_auto] sm:items-end">
-            <label className="text-xs font-medium text-slate-300">Kurtarma parolan
-              <input type="password" autoComplete="current-password" required value={sifrelemeParolasi} onChange={(e) => setSifrelemeParolasi(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-600 bg-slate-950 px-3 text-sm text-white outline-none focus:border-cyan-300" />
-            </label>
-            <button type="submit" disabled={sifrelemeIslemi || !sifrelemeParolasi} className="min-h-11 rounded-full bg-cyan-300 px-5 text-sm font-semibold text-slate-950 hover:bg-cyan-200 disabled:opacity-50">{sifrelemeIslemi ? "Açılıyor…" : "Mesajları aç"}</button>
-          </form>
-        )}
-
-        {sifrelemeDurumu === "hata" && <p role="alert" className="mt-3 text-sm text-rose-300">{sifrelemeHatasi}</p>}
-        {sifrelemeHatasi && sifrelemeDurumu !== "hata" && <p role="status" className="mt-3 text-sm text-amber-200">{sifrelemeHatasi}</p>}
-        {(sifrelemeDurumu === "kurulum" || sifrelemeDurumu === "hazir") && <p className="mt-3 max-w-3xl text-xs leading-5 text-slate-500">Kurtarma parolanı güvenli bir yere kaydet. Unutursan yeni cihazda eski mesajlarını açamazsın. Mesaj içeriği şifrelenir; hesaplar ve gönderim zamanları gibi bilgiler gizlenmez.</p>}
-        {sifrelemeDurumu === "hazir" && <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-500">Sunucu mesaj metnini çözemez. İlk anahtar güvenini doğrulamak için sohbet ettiğin kişiyle parmak izlerini site dışından karşılaştır.</p>}
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/70 p-4">
-          <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-semibold">MSN tarzı titreşim</h3>
-            <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">Gönderip almak için ikiniz de izin vermelisiniz. Yalnızca çevrimiçi olduğunda ve mevcut sohbetinde çalışır; aynı kişiye 30 saniyede bir gönderilebilir, kullanıcı dakikada en fazla 3 titreşim alabilir. Cihaz titreşemiyorsa “Titretildin” uyarısı görünür.</p>
-          </div>
-          <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-slate-700">
-            <input
-              type="checkbox"
-              checked={titretmeIzni}
-              disabled={titretmeAyarYukleniyor || titretmeAyarGuncelleniyor || !benimId}
-              onChange={(e) => void titretmeIzniDegistir(e.target.checked)}
-              className="h-5 w-5 accent-teal-700"
-            />
-            {titretmeAyarGuncelleniyor ? "Kaydediliyor…" : "Gönderme ve alma izni"}
-          </label>
-          {(titretmeAyarHatasi || titretmeSonuc) && <p role="status" className={`w-full text-xs leading-5 ${titretmeAyarHatasi ? "text-rose-700" : "text-teal-800"}`}>{titretmeAyarHatasi || titretmeSonuc}</p>}
-        </div>
-      </section>
 
       <section className="grid min-h-[65dvh] flex-1 overflow-hidden border-y border-slate-200 bg-transparent lg:h-[calc(100dvh-15rem)] lg:min-h-[28rem] lg:grid-cols-[20rem_minmax(0,1fr)]">
         <aside className={`flex min-h-0 flex-col border-b border-slate-200 lg:border-r lg:border-b-0 ${secilenKisi ? "hidden lg:flex" : ""}`}>

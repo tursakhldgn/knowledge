@@ -49,6 +49,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   const [filtreDurum, setFiltreDurum] = useState("hepsi");
   const [sirala, setSirala] = useState("yeni");
   const [arama, setArama] = useState("");
+  const [filtrelerAcik, setFiltrelerAcik] = useState(false);
   const [baslik, setBaslik] = useState("");
   const [aciklama, setAciklama] = useState("");
   const [yeniAnlatim, setYeniAnlatim] = useState<Record<string, string>>({});
@@ -355,6 +356,17 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-cyan-300">Keşfet</p>
     <h2 className="mt-1 text-lg font-semibold">Sorulara göz at</h2>
   </div>
+  <input
+    className={kutu}
+    placeholder="Ders, soru veya konu ara"
+    value={arama}
+    onChange={(e) => setArama(e.target.value)}
+    aria-label="Keşfette ara"
+  />
+  <button type="button" onClick={() => setFiltrelerAcik((acik) => !acik)} aria-expanded={filtrelerAcik} className="self-start rounded-xl border border-white/10 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-white/5">
+    Filtrele {filtrelerAcik ? "−" : "+"}
+  </button>
+  {filtrelerAcik && <div className="grid min-w-0 gap-3 sm:grid-cols-2">
   <select
     className={kutu}
     value={filtreDers}
@@ -398,12 +410,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
     <option value="hafta">Son 7 gün</option>
     <option value="ay">Son 30 gün</option>
   </select>
-  <input
-    className={kutu}
-    placeholder="Soru, anlatım veya kullanıcı ara"
-    value={arama}
-    onChange={(e) => setArama(e.target.value)}
-  />
+  </div>}
 </section>}
 
 

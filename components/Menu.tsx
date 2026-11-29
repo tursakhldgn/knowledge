@@ -10,8 +10,8 @@ import InstallAppButton from "@/components/InstallAppButton";
 export default function Menu() {
   const pathname = usePathname();
   const [kullaniciId, setKullaniciId] = useState("");
+  const [kullaniciAdi, setKullaniciAdi] = useState("");
   const [okunmamis, setOkunmamis] = useState(0);
-  const [soruMenusuAcik, setSoruMenusuAcik] = useState(false);
   const [ayarMenusuAcik, setAyarMenusuAcik] = useState(false);
   const [titretmeIzni, setTitretmeIzni] = useState(false);
   const [ayarSekmesi, setAyarSekmesi] = useState("");
@@ -124,6 +124,7 @@ export default function Menu() {
 
   const girisVar = !!kullaniciId;
   const anaSayfa = pathname === "/" || pathname === "/sorular";
+  const ustCubukGorunur = anaSayfa || pathname === "/profil" || pathname === "/giris";
   const acikTema = pathname !== "/giris";
 
   useEffect(() => {
@@ -139,6 +140,12 @@ export default function Menu() {
       setBildirimIzni("Notification" in window ? Notification.permission : "unsupported");
     });
     return () => { aktif = false; };
+  }, [kullaniciId]);
+
+  useEffect(() => {
+    if (!kullaniciId) return;
+    void supabase.from("profiller").select("takma_ad").eq("kullanici_id", kullaniciId).maybeSingle()
+      .then(({ data }) => setKullaniciAdi(data?.takma_ad ?? "Profilim"));
   }, [kullaniciId]);
 
   async function izinGuncelle(etkin: boolean) {
@@ -158,12 +165,8 @@ export default function Menu() {
 
   return (
     <>
-      <header className={`sticky top-0 z-30 flex items-center justify-between border-b px-4 py-3 backdrop-blur-xl sm:px-6 ${acikTema ? "border-slate-200 bg-white/90 text-slate-800 shadow-sm shadow-slate-900/5" : "border-white/10 bg-slate-950/90 text-slate-100"}`}>
-        <Link href="/" className="flex items-center gap-2 font-bold tracking-tight" aria-label="Knowledge ana sayfa">
-          {pathname === "/giris" ? (
-            "Knowledge"
-          ) : (
-            <>
+      {ustCubukGorunur && <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between border-b border-white/10 bg-[#0d0e12]/95 px-4 py-2 text-slate-100 backdrop-blur-xl sm:px-6">
+        {anaSayfa ? <Link href="/" className="absolute left-1/2 flex -translate-x-1/2 items-center gap-2 font-bold tracking-tight" aria-label="Knowledge ana sayfa">
               <Image
                 src="/knowledge-mark.png"
                 alt=""
@@ -174,10 +177,8 @@ export default function Menu() {
                 priority
               />
               <span>Knowledge</span>
-            </>
-          )}
-        </Link>
-        {girisVar && acikTema && (
+        </Link> : pathname === "/profil" ? <span className="absolute left-1/2 max-w-[60%] -translate-x-1/2 truncate font-semibold">{kullaniciAdi.startsWith("@") ? kullaniciAdi : `@${kullaniciAdi}`}</span> : pathname === "/giris" ? <Link href="/" className="font-bold">Knowledge</Link> : <span aria-hidden="true" />}
+        {girisVar && anaSayfa && (
           <nav aria-label="Masaüstü menüsü" className="hidden items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50/90 p-1 lg:flex">
             {[
               { href: "/sorular", label: "Ana sayfa" },
@@ -196,28 +197,21 @@ export default function Menu() {
           </nav>
         )}
         <div className="flex items-center gap-3">
-        {girisVar && anaSayfa && <div className="relative">
-            <button type="button" aria-expanded={soruMenusuAcik} onClick={() => setSoruMenusuAcik((acik) => !acik)} className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-700 text-2xl font-normal leading-none text-white transition hover:bg-teal-800" aria-label="Oluştur">+</button>
-            {soruMenusuAcik && <div className="absolute right-0 top-12 z-40 w-48 rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
-              <Link href="/soru-ekle" onClick={() => setSoruMenusuAcik(false)} className="block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100">Soru paylaş</Link>
-              <Link href="/geri-bildirim" onClick={() => setSoruMenusuAcik(false)} className="block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100">Öneri gönder</Link>
-            </div>}
-          </div>}
           <InstallAppButton />
           {girisVar && anaSayfa && (
-            <Link href="/bildirimler" aria-label={`Bildirimler${okunmamis ? `, ${okunmamis} okunmamış` : ""}`} className="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-300 transition hover:bg-white/10">
+            <Link href="/bildirimler" aria-label={`Bildirimler${okunmamis ? `, ${okunmamis} okunmamış` : ""}`} className="absolute right-4 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-xl text-slate-300 transition hover:bg-white/10">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
               {okunmamis > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-rose-500 px-1 text-center text-[10px] font-bold leading-5 text-white">{okunmamis > 99 ? "99+" : okunmamis}</span>}
             </Link>
           )}
-          {girisVar && pathname === "/profil" && <div className="relative"><button type="button" aria-label="Ayarlar" aria-expanded={ayarMenusuAcik} onClick={() => setAyarMenusuAcik(!ayarMenusuAcik)} className="rounded-xl px-3 py-2 text-xl text-white hover:bg-white/10">?</button>{ayarMenusuAcik && <div className="absolute right-0 top-12 z-50 w-80 rounded-2xl border border-white/10 bg-[#171922] p-4 text-sm shadow-2xl"><h2 className="mb-3 font-bold">Ayarlar</h2>{["Hesap", "Gizlilik", "Bildirimler", "Görünüm"].map(x=><button key={x} onClick={()=>setAyarSekmesi(ayarSekmesi===x?"":x)} className="block w-full border-b border-white/10 py-3 text-left text-slate-200">{x}<span className="float-right">{ayarSekmesi===x?"-":"+"}</span></button>)}{ayarSekmesi==="Hesap"&&<div className="py-3"><Link href="/profil" onClick={()=>setAyarMenusuAcik(false)} className="text-blue-300">Profil bilgilerini düzenle</Link><p className="mt-2 text-slate-400">Kullanýcý adý, biyografi ve fotoðrafýný düzenle.</p></div>}{ayarSekmesi==="Gizlilik"&&<label className="flex items-center justify-between py-3">Profili gizli tut<input type="checkbox" checked={gizliProfil} onChange={e=>{setGizliProfil(e.target.checked);localStorage.setItem("knowledge-gizli-profil",String(e.target.checked));}} /></label>}{ayarSekmesi==="Bildirimler"&&<div className="py-3"><button onClick={()=>void bildirimIzniIste()} className="rounded-lg bg-blue-600 px-3 py-2">Tarayýcý bildirim izni ver</button><p className="mt-2 text-slate-400">Durum: {bildirimIzni||"kontrol ediliyor"}</p><label className="mt-3 flex items-center justify-between">DM titreþim izni<input type="checkbox" checked={titretmeIzni} onChange={e=>void izinGuncelle(e.target.checked)} /></label></div>}{ayarSekmesi==="Görünüm"&&<div className="py-3"><button onClick={()=>{const yeni=!gorunum;setGorunum(yeni);document.documentElement.dataset.contrast=yeni?"high":"normal";localStorage.setItem("knowledge-yuksek-kontrast",String(yeni));}} className="flex w-full items-center justify-between">Yüksek kontrast <input type="checkbox" checked={gorunum} readOnly /></button></div>}<Link href="/profil" onClick={()=>setAyarMenusuAcik(false)} className="mt-3 block text-blue-300">Profili düzenle</Link><button onClick={async()=>{await supabase.auth.signOut();location.href="/giris";}} className="mt-3 block text-orange-400">Çýkýþ yap</button></div>}</div>}
+          {girisVar && pathname === "/profil" && <div className="absolute right-4 top-1/2 -translate-y-1/2"><button type="button" aria-label="Ayarlar" aria-expanded={ayarMenusuAcik} onClick={() => setAyarMenusuAcik(!ayarMenusuAcik)} className="rounded-xl px-3 py-2 text-xl text-white hover:bg-white/10"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button>{ayarMenusuAcik && <div className="absolute right-0 top-12 z-50 w-80 rounded-2xl border border-white/10 bg-[#171922] p-4 text-sm shadow-2xl"><h2 className="mb-3 font-bold">Ayarlar</h2><Link href="/ayarlar/sifreleme" onClick={()=>setAyarMenusuAcik(false)} className="mb-2 block rounded-xl bg-blue-600/15 px-3 py-2 text-blue-200">U&ccedil;tan uca &scedil;ifreleme</Link>{["Hesap", "Gizlilik", "Bildirimler", "Görünüm"].map(x=><button key={x} onClick={()=>setAyarSekmesi(ayarSekmesi===x?"":x)} className="block w-full border-b border-white/10 py-3 text-left text-slate-200">{x}<span className="float-right">{ayarSekmesi===x?"-":"+"}</span></button>)}{ayarSekmesi==="Hesap"&&<div className="py-3"><Link href="/profil" onClick={()=>setAyarMenusuAcik(false)} className="text-blue-300">Profil bilgilerini düzenle</Link><p className="mt-2 text-slate-400">Kullanýcý adý, biyografi ve fotoðrafýný düzenle.</p></div>}{ayarSekmesi==="Gizlilik"&&<label className="flex items-center justify-between py-3">Profili gizli tut<input type="checkbox" checked={gizliProfil} onChange={e=>{setGizliProfil(e.target.checked);localStorage.setItem("knowledge-gizli-profil",String(e.target.checked));}} /></label>}{ayarSekmesi==="Bildirimler"&&<div className="py-3"><button onClick={()=>void bildirimIzniIste()} className="rounded-lg bg-blue-600 px-3 py-2">Tarayýcý bildirim izni ver</button><p className="mt-2 text-slate-400">Durum: {bildirimIzni||"kontrol ediliyor"}</p><label className="mt-3 flex items-center justify-between">DM titreþim izni<input type="checkbox" checked={titretmeIzni} onChange={e=>void izinGuncelle(e.target.checked)} /></label></div>}{ayarSekmesi==="Görünüm"&&<div className="py-3"><button onClick={()=>{const yeni=!gorunum;setGorunum(yeni);document.documentElement.dataset.contrast=yeni?"high":"normal";localStorage.setItem("knowledge-yuksek-kontrast",String(yeni));}} className="flex w-full items-center justify-between">Yüksek kontrast <input type="checkbox" checked={gorunum} readOnly /></button></div>}<Link href="/profil" onClick={()=>setAyarMenusuAcik(false)} className="mt-3 block text-blue-300">Profili düzenle</Link><button onClick={async()=>{await supabase.auth.signOut();location.href="/giris";}} className="mt-3 block text-orange-400">Çýkýþ yap</button></div>}</div>}
           {!girisVar && (
             <Link href="/giris" className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${acikTema ? "bg-teal-700 text-white hover:bg-teal-800" : "bg-cyan-300 text-slate-950 hover:bg-cyan-200"}`}>
               Giriş / Kayıt
             </Link>
           )}
         </div>
-      </header>
+      </header>}
 
       {girisVar && titretmeUyarisi && <div role="status" className="fixed right-4 top-20 z-[60] flex max-w-sm items-center gap-3 rounded-2xl border border-cyan-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 shadow-xl">
         <span aria-hidden="true" className="text-xl">📳</span>
