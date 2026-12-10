@@ -51,7 +51,7 @@ export default function HesapSilme() {
       try {
         localStorage.removeItem("profilHatirlatma");
         // Let this device register a new account again after deleting this one.
-        if (localStorage.getItem("knowledge-cihaz-kaydi-v1") === userId) localStorage.removeItem("knowledge-cihaz-kaydi-v1");
+        localStorage.removeItem("knowledge-cihaz-kaydi-v1");
       } catch { /* storage unavailable */ }
       await supabase.auth.signOut({ scope: "local" });
       setSilindi(true);
