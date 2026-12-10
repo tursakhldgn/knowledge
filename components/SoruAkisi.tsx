@@ -29,7 +29,11 @@ type Anlatim = {
 type Oy = {
   anlatim_id: string;
   kullanici_id: string;
+  oy_turu: "faydali" | "yetersiz" | "yanlis";
 };
+
+type AnlatimItibari = { kullanici_id: string; rozet: string | null; olumsuz_rozet: string | null };
+type Kisit = { seviye: number; bitis: string; neden: string; itiraz_bekliyor: boolean };
 
 type Profil = {
   kullanici_id: string;
@@ -39,9 +43,13 @@ type Profil = {
 
 export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" | "create" }) {
   const router = useRouter();
+  const [simdi, setSimdi] = useState(0);
   const [sorular, setSorular] = useState<Soru[]>([]);
   const [anlatimlar, setAnlatimlar] = useState<Anlatim[]>([]);
   const [oylar, setOylar] = useState<Oy[]>([]);
+  const [itibarlar, setItibarlar] = useState<Record<string, AnlatimItibari>>({});
+  const [anlatimKisiti, setAnlatimKisiti] = useState<Kisit | null>(null);
+  const [itirazTaslagi, setItirazTaslagi] = useState("");
   const [benimId, setBenimId] = useState("");
   const [ders, setDers] = useState(DERS_LISTESI[1]);
   const [konu, setKonu] = useState(DERSLER[DERS_LISTESI[1]][0]);
@@ -105,7 +113,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   }, [mesaj, mode]);
   
   async function verileriGetir() {
-    const [s, a, o, p, k] = await Promise.all([
+    const [s, a, o, p, k, r, kisit] = await Promise.all([
       tumSatirlar<Soru>((bas, son) =>
         supabase.from("sorular").select("*")
           .order("olusturma_tarihi", { ascending: false }).order("id")
@@ -115,7 +123,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
           .order("olusturma_tarihi", { ascending: true }).order("id")
           .range(bas, son)),
       tumSatirlar<Oy>((bas, son) =>
-        supabase.from("oylar").select("anlatim_id, kullanici_id")
+        supabase.from("oylar").select("anlatim_id, kullanici_id, oy_turu")
           .order("anlatim_id").order("kullanici_id")
           .range(bas, son)),
       tumSatirlar<Profil>((bas, son) =>
@@ -126,11 +134,17 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
         supabase.from("kaydedilen_sorular").select("soru_id")
           .order("soru_id")
           .range(bas, son)),
+      tumSatirlar<AnlatimItibari>((bas, son) =>
+        supabase.from("profil_anlatim_itibari").select("kullanici_id, rozet, olumsuz_rozet")
+          .order("kullanici_id").range(bas, son)),
+      supabase.rpc("anlatim_kisit_durumu"),
     ]);
     if (s.error) bildir("Sorular yüklenemedi. Sayfayı yenileyip tekrar dene.");
     else setSorular(s.data ?? []);
     if (a.data) setAnlatimlar(a.data);
     if (o.data) setOylar(o.data);
+    if (r.data) setItibarlar(Object.fromEntries((r.data as AnlatimItibari[]).map((item) => [item.kullanici_id, item])));
+    setAnlatimKisiti(((kisit.data ?? []) as Kisit[])[0] ?? null);
     if (p.data) {
       const harita: Record<string, Profil> = {};
       p.data.forEach((x) => (harita[x.kullanici_id] = x));
@@ -189,6 +203,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
         return;
       }
       setBenimId(data.user.id);
+      setSimdi(Date.now());
       const { data: p } = await supabase
   .from("profiller")
   .select("takma_ad")
@@ -266,7 +281,9 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
         .from("anlatimlar")
         .insert({ soru_id: soruId, icerik });
       if (error) {
-        setAnlatimHata((x) => ({ ...x, [soruId]: "Anlatım kaydedilemedi, tekrar dene." }));
+        setAnlatimHata((x) => ({ ...x, [soruId]: error.message.includes("ANLATIM_KISITLI")
+          ? "Topluluk değerlendirmeleri nedeniyle geçici anlatım kısıtın var. İtiraz edebilir veya süre bitince yeniden anlatım paylaşabilirsin."
+          : "Anlatım kaydedilemedi, tekrar dene." }));
         return;
       }
       setYeniAnlatim((x) => ({ ...x, [soruId]: "" }));
@@ -320,20 +337,25 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
     });
   }
 
-  async function oyVer(anlatimId: string, verdiMi: boolean) {
+  async function oyVer(anlatimId: string, suAnki: string | null, yeni: string | null) {
     await tekSeferde(`oy-${anlatimId}`, async () => {
-      const { error } = verdiMi
-        ? await supabase
-            .from("oylar")
-            .delete()
-            .eq("anlatim_id", anlatimId)
-            .eq("kullanici_id", benimId)
-        : await supabase
-            .from("oylar")
-            .insert({ anlatim_id: anlatimId });
-      if (error) bildir("Oy kaydedilemedi, tekrar dene.");
+      const { error } = await supabase.rpc("anlatim_oyu_ver", {
+        p_anlatim_id: anlatimId,
+        p_oy_turu: suAnki === yeni ? null : yeni,
+      });
+      if (error) bildir("Değerlendirmen kaydedilemedi, tekrar dene.");
       await verileriGetir();
     });
+  }
+
+  async function itirazEt() {
+    const aciklama = itirazTaslagi.trim();
+    if (aciklama.length < 10) { bildir("İtiraz açıklaması en az 10 karakter olmalı."); return; }
+    const { error } = await supabase.from("anlatim_itirazlari").insert({ aciklama });
+    if (error) { bildir("İtiraz gönderilemedi. Bekleyen bir itirazın olabilir."); return; }
+    setAnlatimKisiti((x) => x ? { ...x, itiraz_bekliyor: true } : x);
+    setItirazTaslagi("");
+    bildir("İtirazın inceleme için gönderildi.", "bilgi");
   }
 
   async function sikayetEt(tur: "soru" | "anlatim", id: string) {
@@ -357,10 +379,12 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
     return oylar.filter((o) => o.anlatim_id === anlatimId).length;
   }
 
-  function benimOyumVar(anlatimId: string) {
-    return oylar.some(
-      (o) => o.anlatim_id === anlatimId && o.kullanici_id === benimId
-    );
+  function oyTuruSayisi(anlatimId: string, tur: Oy["oy_turu"]) {
+    return oylar.filter((o) => o.anlatim_id === anlatimId && o.oy_turu === tur).length;
+  }
+
+  function benimOyum(anlatimId: string) {
+    return oylar.find((o) => o.anlatim_id === anlatimId && o.kullanici_id === benimId)?.oy_turu ?? null;
   }
 
   function Yazar({ p }: { p?: Profil }) {
@@ -374,6 +398,8 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
         )}
       </span>
       {p?.takma_ad ?? "isimsiz"}
+      {p?.kullanici_id && itibarlar[p.kullanici_id]?.rozet && <span title="Topluluk değerlendirmeleri ve güven eşiğine göre" className="rounded-full border border-cyan-300/30 bg-cyan-300/10 px-2 py-1 text-[11px] text-cyan-200">✦ {itibarlar[p.kullanici_id].rozet}</span>}
+      {p?.kullanici_id && itibarlar[p.kullanici_id]?.olumsuz_rozet && <span title="Henüz az sayıda değerlendirme, temkinli ol" className="rounded-full border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[11px] text-amber-200">⚑ {itibarlar[p.kullanici_id].olumsuz_rozet}</span>}
     </span>
   );
   return p?.kullanici_id ? <Link href={`/profil/${p.kullanici_id}`} className="w-fit rounded-md outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-cyan-300">{icerik}</Link> : icerik;
@@ -384,7 +410,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
     if (filtreDers && s.ders !== filtreDers) return false;
     if (filtreKonu && s.konu !== filtreKonu) return false;
     const zamanAraligi = filtreZaman === "gun" ? 24 * 60 * 60 * 1000 : filtreZaman === "hafta" ? 7 * 24 * 60 * 60 * 1000 : filtreZaman === "ay" ? 30 * 24 * 60 * 60 * 1000 : 0;
-    if (zamanAraligi && Date.now() - Date.parse(s.olusturma_tarihi) > zamanAraligi) return false;
+    if (zamanAraligi && simdi - Date.parse(s.olusturma_tarihi) > zamanAraligi) return false;
     if (filtreDurum === "cevapli" && !soruAnlatimlari.length) return false;
     if (filtreDurum === "cevapsiz" && soruAnlatimlari.length) return false;
     if (arama.trim()) {
@@ -424,6 +450,15 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
 
   return (
     <main data-app-theme="light" className={`mx-auto grid min-h-dvh w-full grid-cols-1 content-start gap-5 px-4 pt-6 pb-28 text-slate-100 sm:px-6 sm:pt-8 xl:px-8 xl:pt-10 ${mode === "create" ? "max-w-3xl" : "max-w-xl"}`}>
+      {anlatimKisiti && <section role="status" className="col-span-full rounded-2xl border border-amber-300/30 bg-amber-300/10 p-4 text-sm text-amber-100">
+        <h2 className="font-semibold">Geçici anlatım kısıtı · Seviye {anlatimKisiti.seviye}/3</h2>
+        <p className="mt-1">{anlatimKisiti.neden} Kısıt {new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(anlatimKisiti.bitis))} tarihinde sona erecek.</p>
+        {anlatimKisiti.itiraz_bekliyor ? <p className="mt-2">İtirazın inceleme bekliyor.</p> : <div className="mt-3 grid gap-2">
+          <label htmlFor="anlatim-itiraz" className="font-medium">Karara itiraz et</label>
+          <textarea id="anlatim-itiraz" maxLength={2000} value={itirazTaslagi} onChange={(e) => setItirazTaslagi(e.target.value)} className="w-full rounded-xl border border-amber-200/20 bg-slate-950/60 px-3 py-2 text-slate-100" rows={3} placeholder="Neden yeniden incelenmesini istediğini açıkla (en az 10 karakter)" />
+          <button type="button" onClick={() => void itirazEt()} className="min-h-10 justify-self-start rounded-lg bg-amber-200 px-4 font-semibold text-slate-950">İtirazı gönder</button>
+        </div>}
+      </section>}
       {mode === "home" && <header className="col-span-full flex items-center justify-between border-b border-white/10 pb-4">
         <div><h1 className="text-xl font-bold text-slate-100">Akış</h1><p className="mt-0.5 text-sm text-slate-400">Topluluğun paylaştığı sorular</p></div>
         <Link href="/soru-ekle" aria-label="Soru paylaş" className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-blue-600 text-2xl font-medium text-on-accent transition hover:bg-blue-500">+</Link>
@@ -606,7 +641,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
 
                 {buSorununAnlatimlari.map((a) => {
                   const benimki = a.kullanici_id === benimId;
-                  const verdim = benimOyumVar(a.id);
+                  const benimOy = benimOyum(a.id);
                   return (
                     <div
                       key={a.id}
@@ -640,16 +675,17 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
                           </>
                         ) : (
                           <>
-                            <button
-                              onClick={() => oyVer(a.id, verdim)}
-                              disabled={!!islemde[`oy-${a.id}`]}
-                              aria-pressed={verdim}
-                              aria-label={verdim ? "Oyunu geri al" : "İşe yaradı olarak işaretle"}
-                              className="flex min-h-11 items-center gap-2 rounded-full pr-2 text-sm font-semibold text-slate-100 disabled:opacity-60"
-                            >
-                              <span aria-hidden="true" className={`h-6 w-6 rounded-full border-2 transition ${verdim ? "border-slate-100 bg-slate-100" : "border-cyan-300"}`} />
-                              {oySayisi(a.id)} oy
-                            </button>
+                            <div className="flex flex-wrap gap-2" role="group" aria-label="Anlatımı değerlendir">
+                              {([["faydali", "Faydalı", "👍"], ["yetersiz", "Yeterince faydalı değil", "👎"], ["yanlis", "Yanlış bilgi", "⚠"]] as const).map(([tur, etiket, simge]) => <button
+                                key={tur}
+                                type="button"
+                                onClick={() => void oyVer(a.id, benimOy, tur)}
+                                disabled={!!islemde[`oy-${a.id}`]}
+                                aria-pressed={benimOy === tur}
+                                className={`min-h-10 rounded-full border px-3 text-xs font-semibold transition disabled:opacity-60 ${benimOy === tur ? "border-cyan-300 bg-cyan-300/15 text-cyan-100" : "border-white/10 text-slate-300 hover:border-white/30"}`}
+                              >{simge} {etiket} · {oyTuruSayisi(a.id, tur)}</button>)}
+                              {benimOy && <button type="button" onClick={() => void oyVer(a.id, benimOy, null)} disabled={!!islemde[`oy-${a.id}`]} className="min-h-10 px-2 text-xs text-slate-400 underline">Oyumu kaldır</button>}
+                            </div>
                             <button
                               onClick={() => sikayetEt("anlatim", a.id)}
                               className="text-slate-400 underline"
@@ -663,7 +699,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
                   );
                 })}
 
-               <textarea
+               {anlatimKisiti ? <p className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-3 text-sm text-amber-100">Anlatım paylaşma özelliğin geçici olarak kısıtlandı. Yukarıdan itiraz edebilir veya süre bitince yeniden paylaşabilirsin.</p> : <><textarea
   className={kutu}
   rows={3}
   placeholder="Bu konuyu nasıl anlatırsın? (en az 10 karakter)"
@@ -682,6 +718,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
 >
   {islemde[`anlatim-${s.id}`] ? "Gönderiliyor…" : "Anlat"}
 </button>
+               </>}
               </div>
             </article>
           );

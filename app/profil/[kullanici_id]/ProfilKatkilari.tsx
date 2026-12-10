@@ -9,6 +9,8 @@ import { supabase } from "@/lib/supabase";
 type Profil = { kullanici_id: string; takma_ad: string | null; avatar_url: string | null; biyografi?: string | null; ad?: string | null };
 type Soru = { id: string; ders: string; konu: string; baslik: string; aciklama: string | null; olusturma_tarihi: string };
 type Anlatim = { id: string; soru_id: string; icerik: string; olusturma_tarihi: string };
+type AnlatimItibari = { anlatim_sayisi: number; oy_sayisi: number; faydali_sayisi: number; yetersiz_sayisi: number; yanlis_sayisi: number; guven_yuzdesi: number; rozet: string | null; olumsuz_rozet: string | null };
+const ROZETLER = ["Yardımsever", "Katkıcı", "Açıklayıcı", "Öğretici", "Güvenilir", "Usta Anlatıcı", "Uzman", "Rehber", "Üstat", "Bilge"];
 
 export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }) {
   const router = useRouter();
@@ -20,6 +22,7 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
   const [anlatimToplami, setAnlatimToplami] = useState(0);
   const [takipciSayisi, setTakipciSayisi] = useState(0);
   const [takipEdilenSayisi, setTakipEdilenSayisi] = useState(0);
+  const [itibar, setItibar] = useState<AnlatimItibari | null>(null);
   const [takipEdiyor, setTakipEdiyor] = useState(false);
   const [takipIslemi, setTakipIslemi] = useState(false);
   const [qrAcik, setQrAcik] = useState(false);
@@ -35,13 +38,14 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
       if (!oturum.user) { router.replace("/giris"); return; }
       const uid = oturum.user.id;
       setBenimId(uid);
-      const [profilSonucu, soruSonucu, anlatimSonucu, takipciler, takipEdilenler, benimTakibim] = await Promise.all([
+      const [profilSonucu, soruSonucu, anlatimSonucu, takipciler, takipEdilenler, benimTakibim, itibarSonucu] = await Promise.all([
         supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url, biyografi, ad").eq("kullanici_id", kullaniciId).maybeSingle(),
         supabase.from("sorular").select("id, ders, konu, baslik, aciklama, olusturma_tarihi", { count: "exact" }).eq("kullanici_id", kullaniciId).order("olusturma_tarihi", { ascending: false }).limit(100),
         supabase.from("anlatimlar").select("id, soru_id, icerik, olusturma_tarihi", { count: "exact" }).eq("kullanici_id", kullaniciId).order("olusturma_tarihi", { ascending: false }).limit(100),
         supabase.from("profil_takipleri").select("takip_eden_id", { count: "exact", head: true }).eq("takip_edilen_id", kullaniciId),
         supabase.from("profil_takipleri").select("takip_edilen_id", { count: "exact", head: true }).eq("takip_eden_id", kullaniciId),
         supabase.from("profil_takipleri").select("takip_eden_id").eq("takip_eden_id", uid).eq("takip_edilen_id", kullaniciId).maybeSingle(),
+        supabase.from("profil_anlatim_itibari").select("anlatim_sayisi, oy_sayisi, faydali_sayisi, yetersiz_sayisi, yanlis_sayisi, guven_yuzdesi, rozet, olumsuz_rozet").eq("kullanici_id", kullaniciId).maybeSingle(),
       ]);
       if (!aktif) return;
       if (profilSonucu.error || soruSonucu.error || anlatimSonucu.error) { setHata("Profil yüklenemedi. Gerekli veritabanı migration'larının çalıştırıldığını kontrol et."); setYukleniyor(false); return; }
@@ -54,6 +58,7 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
       setTakipciSayisi(takipciler.count ?? 0);
       setTakipEdilenSayisi(takipEdilenler.count ?? 0);
       setTakipEdiyor(!!benimTakibim.data);
+      if (!itibarSonucu.error && itibarSonucu.data) setItibar(itibarSonucu.data as AnlatimItibari);
       setYukleniyor(false);
     }
     void getir();
@@ -103,6 +108,17 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
       <section className="pb-5">
         {profil.biyografi && <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-300">{profil.biyografi}</p>}
         <p className="mt-2 text-xs text-slate-500">{soruToplami} soru · Topluluğa katkıları</p>
+      </section>
+      <section aria-labelledby="itibar-baslik" className="mb-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h2 id="itibar-baslik" className="font-semibold">Anlatım itibarı</h2><p className="mt-1 text-xs text-slate-400">Rozetler oy sayısı, anlatım sayısı ve örneklem güveniyle kazanılır.</p></div>
+          {itibar?.rozet && <span className="rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1.5 text-sm font-semibold text-cyan-100">✦ {itibar.rozet}</span>}
+          {itibar?.olumsuz_rozet && <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1.5 text-sm font-semibold text-amber-100">⚑ {itibar.olumsuz_rozet}</span>}
+        </div>
+        {itibar ? <><div className="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><span className="rounded-lg bg-white/5 p-2">Anlatım <strong className="block text-sm">{itibar.anlatim_sayisi}</strong></span><span className="rounded-lg bg-white/5 p-2">Değerlendirme <strong className="block text-sm">{itibar.oy_sayisi}</strong></span><span className="rounded-lg bg-white/5 p-2">Faydalı <strong className="block text-sm">{itibar.faydali_sayisi}</strong></span><span className="rounded-lg bg-white/5 p-2">Güven göstergesi <strong className="block text-sm">%{itibar.guven_yuzdesi}</strong></span></div>
+          <ol aria-label="Anlatım rozetleri" className="mt-3 flex flex-wrap gap-2">{ROZETLER.map((rozet) => { const kazanildi = ROZETLER.indexOf(itibar.rozet ?? "") >= ROZETLER.indexOf(rozet); return <li key={rozet} title={kazanildi ? "Kazanıldı" : "Henüz kazanılmadı"} className={`rounded-full border px-2.5 py-1 text-xs ${kazanildi ? "border-cyan-300/30 bg-cyan-300/10 text-cyan-100" : "border-white/10 text-slate-500"}`}>{kazanildi ? "✓ " : "· "}{rozet}</li>; })}</ol>
+          <p className="mt-3 text-xs leading-5 text-slate-500">Faydalı oy güveni artırır; “yeterince faydalı değil” ve “yanlış bilgi” puanı düşürür. Rozet için en az örneklem koşulu aranır. Bilge rozeti 150 anlatım, 1.500 değerlendirme ve en az %90 güven alt sınırı gerektirir.</p>
+        </> : <p className="mt-3 text-sm text-slate-400">Henüz rozet için yeterli değerlendirme yok. İlk rozet için 1 anlatım, 3 oy ve en az %50 güven gerekir.</p>}
       </section>
       <div className="grid grid-cols-2 gap-2 pb-5">
         {benimProfilim ? <>
