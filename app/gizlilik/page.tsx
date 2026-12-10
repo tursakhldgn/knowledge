@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 // ⚠️ Yayınlamadan önce bu üç bilgiyi kendi bilgilerinle değiştir.
-const VERI_SORUMLUSU = "[AD SOYAD]";
-const ILETISIM_EPOSTA = "[iletisim@ornek.com]";
+const VERI_SORUMLUSU = "[Ömer Turşak]";
+const ILETISIM_EPOSTA = "[otursak19@gmail.com]";
 const SON_GUNCELLEME = "10 Aralık 2026";
 
 export const metadata: Metadata = {
