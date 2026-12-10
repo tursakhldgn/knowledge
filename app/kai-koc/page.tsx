@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { DERS_LISTESI } from "@/lib/dersler";
 
@@ -47,6 +47,25 @@ function gorseliKucult(dosya: File): Promise<string> {
   });
 }
 
+function Yildiz({ className }: { className?: string }) {
+  const kimlik = `kai-yildiz-${useId().replace(/:/g, "")}`;
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={className}>
+      <defs>
+        <linearGradient id={kimlik} x1="4" y1="3" x2="20" y2="21" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#7dd3fc" />
+          <stop offset="0.55" stopColor="#3b82f6" />
+          <stop offset="1" stopColor="#8b5cf6" />
+        </linearGradient>
+      </defs>
+      <path fill={`url(#${kimlik})`} d="M10.5 2.5l2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z" />
+      <path fill={`url(#${kimlik})`} d="M19 14.5l.8 2.7 2.7.8-2.7.8-.8 2.7-.8-2.7-2.7-.8 2.7-.8.8-2.7Z" />
+    </svg>
+  );
+}
+
+type Sorulan = { metin: string; gorsel: string; ders: string };
+
 export default function KaiKocPage() {
   const [oturumKontrolu, setOturumKontrolu] = useState(true);
   const [girisVar, setGirisVar] = useState(false);
@@ -54,12 +73,14 @@ export default function KaiKocPage() {
   const [ders, setDers] = useState("");
   const [gorsel, setGorsel] = useState("");
   const [yukleniyor, setYukleniyor] = useState(false);
+  const [sorulan, setSorulan] = useState<Sorulan | null>(null);
   const [cevap, setCevap] = useState("");
   const [hata, setHata] = useState("");
   const [kopyalandi, setKopyalandi] = useState(false);
   const [karsilama, setKarsilama] = useState("");
   const dosyaGirdisi = useRef<HTMLInputElement>(null);
-  const sonucAlani = useRef<HTMLElement>(null);
+  const yazmaAlani = useRef<HTMLTextAreaElement>(null);
+  const sohbetSonu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let etkin = true;
@@ -78,6 +99,13 @@ export default function KaiKocPage() {
     return () => { etkin = false; };
   }, []);
 
+  useEffect(() => {
+    const alan = yazmaAlani.current;
+    if (!alan) return;
+    alan.style.height = "auto";
+    alan.style.height = `${Math.min(alan.scrollHeight, 128)}px`;
+  }, [metin]);
+
   async function dosyaSecildi(olay: React.ChangeEvent<HTMLInputElement>) {
     const dosya = olay.target.files?.[0];
     olay.target.value = "";
@@ -93,10 +121,15 @@ export default function KaiKocPage() {
 
   async function cozdur() {
     if (yukleniyor) return;
-    if (!metin.trim() && !gorsel) { setHata("Soruyu yaz ya da fotoğrafını yükle."); return; }
+    if (!metin.trim() && !gorsel) { setHata("Soruyu yaz ya da fotoğrafını ekle."); return; }
+    const gonderilen: Sorulan = { metin: metin.trim(), gorsel, ders };
     setYukleniyor(true);
     setHata("");
     setCevap("");
+    setSorulan(gonderilen);
+    setMetin("");
+    setGorsel("");
+    setTimeout(() => sohbetSonu.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 50);
     try {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
@@ -104,17 +137,24 @@ export default function KaiKocPage() {
       const yanit = await fetch("/api/kai-koc", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({ metin, ders, gorsel }),
+        body: JSON.stringify(gonderilen),
       });
       const sonuc = (await yanit.json().catch(() => ({}))) as { cevap?: string; hata?: string };
       if (!yanit.ok || !sonuc.cevap) {
         setHata(sonuc.hata ?? "Bir şeyler ters gitti. Tekrar dene.");
+        // Soru kaybolmasın: yazı alanına geri koy.
+        setMetin(gonderilen.metin);
+        setGorsel(gonderilen.gorsel);
+        setSorulan(null);
         return;
       }
       setCevap(sonuc.cevap);
-      setTimeout(() => sonucAlani.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+      setTimeout(() => sohbetSonu.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 50);
     } catch {
       setHata("Bağlantı hatası. İnternetini kontrol edip tekrar dene.");
+      setMetin(gonderilen.metin);
+      setGorsel(gonderilen.gorsel);
+      setSorulan(null);
     } finally {
       setYukleniyor(false);
     }
@@ -130,92 +170,123 @@ export default function KaiKocPage() {
     }
   }
 
-  function temizle() {
-    setMetin("");
-    setGorsel("");
-    setCevap("");
-    setHata("");
+  function tusaBasildi(olay: React.KeyboardEvent<HTMLTextAreaElement>) {
+    // Bilgisayarda Enter gönderir, Shift+Enter yeni satır açar. Telefonda Enter yeni satırdır.
+    if (olay.key === "Enter" && !olay.shiftKey && window.matchMedia("(pointer: fine)").matches) {
+      olay.preventDefault();
+      void cozdur();
+    }
   }
 
-  return (
-    <main className="relative mx-auto w-full max-w-2xl flex-1 px-4 pb-32 pt-8 text-slate-100 sm:px-6">
-      {karsilama && (
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center px-6">
-          <p className="max-w-4xl text-center text-5xl font-extrabold leading-tight tracking-tight text-blue-200/[0.12] sm:text-7xl">{karsilama}</p>
-        </div>
-      )}
-      <header className="relative z-10 mb-6">
-        <p className="inline-flex items-center gap-2 rounded-full border border-blue-400/20 bg-blue-500/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-blue-200">
-          <span aria-hidden="true">✦</span> Yapay zekâ koçun
-        </p>
-        <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">KAI Koç</h1>
-        <p className="mt-2 text-slate-300">Yapamadığın soruyu yükle, yapay zekâdan anında adım adım çözüm al.</p>
-      </header>
+  const sohbetVar = !!sorulan;
+  const gonderilebilir = (!!metin.trim() || !!gorsel) && !yukleniyor;
 
-      {oturumKontrolu ? (
-        <div className="h-48 animate-pulse relative z-10 rounded-2xl border border-white/10 bg-[#171922]/75 backdrop-blur-sm" />
-      ) : !girisVar ? (
-        <div className="relative z-10 rounded-2xl border border-white/10 bg-[#171922]/75 backdrop-blur-sm p-6 text-center">
-          <p className="font-semibold">KAI Koç&apos;u kullanmak için giriş yapmalısın.</p>
-          <Link href="/giris" className="mt-4 inline-block rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-500">Giriş / Kayıt</Link>
-        </div>
-      ) : (
-        <>
-          <section className="space-y-4 relative z-10 rounded-2xl border border-white/10 bg-[#171922]/75 backdrop-blur-sm p-4 sm:p-5">
-            <div>
-              <label htmlFor="kai-ders" className="mb-1.5 block text-sm font-medium text-slate-300">Ders (isteğe bağlı)</label>
-              <select id="kai-ders" value={ders} onChange={(e) => setDers(e.target.value)} className="w-full rounded-xl border border-white/10 bg-[#0d0e12] px-3 py-3 text-slate-100 outline-none focus:border-blue-400">
-                <option value="">Seçme, KAI anlasın</option>
+  return (
+    <>
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 bg-[linear-gradient(to_bottom,#000000_0%,#02030a_45%,#0a1236_80%,#14246b_100%)]" />
+
+      <main className="relative z-10 mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pt-8 text-slate-100 sm:px-6">
+        {oturumKontrolu ? (
+          <div className="flex flex-1 items-center justify-center pb-40">
+            <Yildiz className="h-14 w-14 animate-pulse" />
+          </div>
+        ) : !girisVar ? (
+          <div className="flex flex-1 flex-col items-center justify-center pb-40 text-center">
+            <Yildiz className="h-14 w-14" />
+            <h1 className="mt-6 text-3xl font-light tracking-tight sm:text-4xl">KAI Koç</h1>
+            <p className="mt-3 max-w-sm text-slate-300">Yapamadığın soruyu yükle, yapay zekâdan anında çözüm al. Başlamak için giriş yapmalısın.</p>
+            <Link href="/giris" className="mt-6 rounded-full bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-500">Giriş / Kayıt</Link>
+          </div>
+        ) : !sohbetVar ? (
+          <div className="flex flex-1 flex-col items-center justify-center pb-40 text-center">
+            <Yildiz className="h-14 w-14" />
+            <h1 className="mt-6 min-h-[2.5rem] max-w-xl text-3xl font-light leading-tight tracking-tight sm:text-5xl">{karsilama}</h1>
+            <p className="mt-4 text-sm text-slate-400">Sorunun fotoğrafını ekle ya da yaz, adım adım çözelim.</p>
+          </div>
+        ) : (
+          <div className="flex-1 space-y-8 pb-56 lg:pb-44">
+            <div className="flex justify-end">
+              <div className="max-w-[85%] space-y-2 rounded-3xl rounded-br-lg bg-white/10 px-4 py-3">
+                {sorulan.gorsel && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={sorulan.gorsel} alt="Gönderdiğin soru" className="max-h-64 w-full rounded-2xl bg-white object-contain" />
+                )}
+                {sorulan.ders && <p className="text-xs font-medium text-blue-200">{sorulan.ders}</p>}
+                {sorulan.metin && <p className="whitespace-pre-wrap break-words">{sorulan.metin}</p>}
+              </div>
+            </div>
+
+            <div className="flex gap-3" aria-live="polite">
+              <Yildiz className={`mt-1 h-7 w-7 shrink-0 ${yukleniyor ? "animate-pulse" : ""}`} />
+              <div className="min-w-0 flex-1">
+                {yukleniyor && !cevap ? (
+                  <p className="pt-1.5 text-slate-400">KAI düşünüyor<span className="animate-pulse">...</span></p>
+                ) : (
+                  <>
+                    <div className="whitespace-pre-wrap break-words leading-7 text-slate-100">{cevap}</div>
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                      <button type="button" onClick={() => void kopyala()} className="rounded-full border border-white/15 px-4 py-2 text-sm text-slate-200 transition hover:bg-white/10">{kopyalandi ? "Kopyalandı" : "Kopyala"}</button>
+                      <Link href="/soru-ekle" className="rounded-full border border-white/15 px-4 py-2 text-sm text-slate-200 transition hover:bg-white/10">Hâlâ anlamadım, topluluğa sor</Link>
+                    </div>
+                    <p className="mt-4 text-xs text-slate-500">KAI Koç hata yapabilir. Önemli yerleri kendin de kontrol et.</p>
+                  </>
+                )}
+              </div>
+            </div>
+            <div ref={sohbetSonu} className="scroll-mb-56" />
+          </div>
+        )}
+      </main>
+
+      {girisVar && (
+        <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 px-4 lg:bottom-6">
+          <div className="mx-auto w-full max-w-2xl">
+            {hata && <p role="alert" className="mb-2 rounded-2xl border border-rose-400/30 bg-rose-950/80 px-4 py-2.5 text-sm text-rose-100 backdrop-blur">{hata}</p>}
+
+            <div className="mb-2 flex items-center gap-2 px-1">
+              <label htmlFor="kai-ders" className="sr-only">Ders</label>
+              <select id="kai-ders" value={ders} onChange={(e) => setDers(e.target.value)} className="max-w-[60%] truncate rounded-full border border-white/15 bg-[#12183a]/80 px-3 py-1.5 text-xs text-slate-200 outline-none backdrop-blur focus:border-blue-400">
+                <option value="">Ders: KAI anlasın</option>
                 {DERS_LISTESI.map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
             </div>
 
-            <div>
-              <span className="mb-1.5 block text-sm font-medium text-slate-300">Sorunun fotoğrafı</span>
-              <input ref={dosyaGirdisi} type="file" accept="image/*" onChange={dosyaSecildi} className="hidden" aria-label="Soru fotoğrafı seç" />
-              {gorsel ? (
-                <div className="relative overflow-hidden rounded-xl border border-white/10 bg-white">
+            <div className="rounded-[1.75rem] border border-white/15 bg-[#1b2142]/70 p-2 shadow-2xl shadow-black/40 backdrop-blur-xl">
+              {gorsel && (
+                <div className="relative mb-2 ml-1 mt-1 inline-block">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={gorsel} alt="Yüklenen soru" className="max-h-80 w-full object-contain" />
-                  <button type="button" onClick={() => setGorsel("")} aria-label="Fotoğrafı kaldır" className="absolute right-2 top-2 rounded-full bg-black/70 px-3 py-1.5 text-sm font-semibold text-white hover:bg-black">Kaldır</button>
+                  <img src={gorsel} alt="Eklenen soru fotoğrafı" className="h-20 w-20 rounded-2xl bg-white object-cover" />
+                  <button type="button" onClick={() => setGorsel("")} aria-label="Fotoğrafı kaldır" className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-black text-sm font-bold text-white ring-1 ring-white/30 hover:bg-slate-800">×</button>
                 </div>
-              ) : (
-                <button type="button" onClick={() => dosyaGirdisi.current?.click()} className="flex w-full flex-col items-center gap-2 rounded-xl border border-dashed border-white/20 bg-[#0d0e12] px-4 py-8 text-slate-300 transition hover:border-blue-400 hover:text-white">
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-8 w-8"><path d="M4 8h3l2-3h6l2 3h3v11H4V8Z" /><circle cx="12" cy="13" r="3.5" /></svg>
-                  <span className="font-semibold">Fotoğraf çek ya da yükle</span>
-                  <span className="text-xs text-slate-500">Soru net ve düz çekilirse daha iyi çözülür</span>
-                </button>
               )}
-            </div>
-
-            <div>
-              <label htmlFor="kai-metin" className="mb-1.5 block text-sm font-medium text-slate-300">Soru ya da notun</label>
-              <textarea id="kai-metin" value={metin} onChange={(e) => setMetin(e.target.value)} maxLength={4000} rows={4} placeholder="Soruyu yazabilir ya da neyi anlamadığını belirtebilirsin. Örn: 3. adımı anlamadım." className="w-full resize-y rounded-xl border border-white/10 bg-[#0d0e12] px-3 py-3 text-slate-100 outline-none placeholder:text-slate-500 focus:border-blue-400" />
-            </div>
-
-            {hata && <p role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2.5 text-sm text-rose-200">{hata}</p>}
-
-            <button type="button" onClick={() => void cozdur()} disabled={yukleniyor} className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3.5 font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60">
-              {yukleniyor ? (<><span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />KAI düşünüyor...</>) : "Çözümü al"}
-            </button>
-          </section>
-
-          {cevap && (
-            <section ref={sonucAlani} aria-live="polite" className="mt-6 scroll-mt-4 relative z-10 rounded-2xl border border-blue-400/20 bg-[#171922]/75 backdrop-blur-sm p-4 sm:p-5">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 className="font-bold text-blue-200">✦ KAI Koç&apos;un çözümü</h2>
-                <button type="button" onClick={() => void kopyala()} className="rounded-lg border border-white/10 px-3 py-1.5 text-sm text-slate-300 hover:bg-white/10">{kopyalandi ? "Kopyalandı" : "Kopyala"}</button>
+              <div className="flex items-end gap-1">
+                <input ref={dosyaGirdisi} type="file" accept="image/*" onChange={dosyaSecildi} className="hidden" aria-label="Soru fotoğrafı seç" />
+                <button type="button" onClick={() => dosyaGirdisi.current?.click()} aria-label="Soru fotoğrafı ekle" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-200 transition hover:bg-white/10">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="h-6 w-6"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
+                <textarea
+                  ref={yazmaAlani}
+                  value={metin}
+                  onChange={(e) => setMetin(e.target.value)}
+                  onKeyDown={tusaBasildi}
+                  maxLength={4000}
+                  rows={1}
+                  aria-label="Sorunu yaz"
+                  placeholder="KAI'ya Sor"
+                  className="max-h-32 min-w-0 flex-1 resize-none bg-transparent px-2 py-[0.7rem] text-base leading-6 text-slate-100 outline-none placeholder:text-slate-400"
+                />
+                <button type="button" onClick={() => void cozdur()} disabled={!gonderilebilir} aria-label="Çözümü al" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white transition hover:bg-blue-500 disabled:bg-white/10 disabled:text-slate-500">
+                  {yukleniyor ? (
+                    <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                  ) : (
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+                  )}
+                </button>
               </div>
-              <div className="whitespace-pre-wrap break-words leading-7 text-slate-100">{cevap}</div>
-              <p className="mt-4 border-t border-white/10 pt-3 text-xs text-slate-500">KAI Koç hata yapabilir. Önemli yerleri kendin de kontrol et.</p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <button type="button" onClick={temizle} className="rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold hover:bg-white/15">Yeni soru</button>
-                <Link href="/soru-ekle" className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-slate-200 hover:bg-white/10">Hâlâ anlamadım, topluluğa sor</Link>
-              </div>
-            </section>
-          )}
-        </>
+            </div>
+          </div>
+        </div>
       )}
-    </main>
+    </>
   );
 }
