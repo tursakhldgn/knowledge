@@ -109,6 +109,18 @@ export async function cihazKimliginiSakla(userId: string, kimlik: DmIdentity) {
   db.close();
 }
 
+export async function cihazKimliginiSil(userId: string) {
+  const db = await localDb();
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction("identities", "readwrite");
+    transaction.objectStore("identities").delete(userId);
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error ?? new Error("Cihaz anahtarı silinemedi."));
+    transaction.onabort = () => reject(transaction.error ?? new Error("Cihaz anahtarı silinemedi."));
+  });
+  db.close();
+}
+
 export async function cihazKimliginiOku(userId: string): Promise<DmIdentity | null> {
   const db = await localDb();
   const identity = await new Promise<DmIdentity | null>((resolve, reject) => {
