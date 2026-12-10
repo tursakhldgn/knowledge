@@ -305,10 +305,25 @@
   --k-ink: #ffffff;
 }
 
-html, body { min-height: 100%; background: var(--k-slate-950); }
+html, body {
+  width: 100%;
+  max-width: 100%;
+  min-height: 100%;
+  background: var(--k-slate-950);
+}
 body {
   color: var(--k-slate-100);
   font-family: var(--font-plex), "IBM Plex Sans", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+/* iOS Safari zooms the page when a focused form control uses text below 16px. */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="submit"]):not([type="button"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 ::selection { color: #fff; background: var(--k-acc-400); }
