@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { paylasilanSoruGetir } from "@/lib/paylasilan-soru";
 
@@ -18,7 +19,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function PaylasilanSoruSayfasi({ params }: Props) {
+// params is request-time data, so it is read behind a <Suspense> boundary (Cache Components).
+export default function PaylasilanSoruSayfasi({ params }: Props) {
+  return (
+    <Suspense fallback={<main className="min-h-dvh" />}>
+      <PaylasilanSoru params={params} />
+    </Suspense>
+  );
+}
+
+async function PaylasilanSoru({ params }: Props) {
   const { id } = await params;
   const soru = await paylasilanSoruGetir(id);
   if (!soru) notFound();
