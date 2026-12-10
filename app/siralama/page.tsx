@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { tumSatirlar } from "@/lib/tum-satirlar";
 
 type SiraKullanicisi = {
   kullanici_id: string;
@@ -34,9 +35,12 @@ export default function Siralama() {
       setBenimId(kullanici.user.id);
 
       const [anlatimSonucu, oySonucu, profilSonucu] = await Promise.all([
-        supabase.from("anlatimlar").select("id, kullanici_id"),
-        supabase.from("oylar").select("anlatim_id"),
-        supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url"),
+        tumSatirlar<{ id: string; kullanici_id: string }>((bas, son) =>
+          supabase.from("anlatimlar").select("id, kullanici_id").order("id").range(bas, son)),
+        tumSatirlar<{ anlatim_id: string }>((bas, son) =>
+          supabase.from("oylar").select("anlatim_id").order("anlatim_id").order("kullanici_id").range(bas, son)),
+        tumSatirlar<{ kullanici_id: string; takma_ad: string | null; avatar_url: string | null }>((bas, son) =>
+          supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url").order("kullanici_id").range(bas, son)),
       ]);
 
       if (!aktif) return;

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { DERSLER, DERS_LISTESI } from "@/lib/dersler";
+import { tumSatirlar } from "@/lib/tum-satirlar";
 
 type Soru = {
   id: string;
@@ -65,32 +66,70 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   const [duzenlenenAnlatimId, setDuzenlenenAnlatimId] = useState("");
   const [anlatimTaslak, setAnlatimTaslak] = useState("");
   const deepLinkRef = useRef("");
+  const [mesajTuru, setMesajTuru] = useState<"hata" | "bilgi">("hata");
+  const [yukleniyor, setYukleniyor] = useState(true);
+  const [islemde, setIslemde] = useState<Record<string, boolean>>({});
+  const islemdeRef = useRef<Set<string>>(new Set());
+
+  function bildir(metin: string, tur: "hata" | "bilgi" = "hata") {
+    setMesaj(metin);
+    setMesajTuru(tur);
+  }
+
+  // Runs an action once at a time per key, so a fast double tap can't
+  // post the same question twice or send two votes.
+  async function tekSeferde(anahtar: string, is: () => Promise<void>) {
+    if (islemdeRef.current.has(anahtar)) return;
+    islemdeRef.current.add(anahtar);
+    setIslemde((x) => ({ ...x, [anahtar]: true }));
+    try {
+      await is();
+    } finally {
+      islemdeRef.current.delete(anahtar);
+      setIslemde((x) => {
+        const y = { ...x };
+        delete y[anahtar];
+        return y;
+      });
+    }
+  }
+
+  // Messages on the feed pages show as a toast and fade after a few seconds.
+  useEffect(() => {
+    if (!mesaj || mode === "create") return;
+    const zamanlayici = setTimeout(() => setMesaj(""), 5000);
+    return () => clearTimeout(zamanlayici);
+  }, [mesaj, mode]);
   
   async function verileriGetir() {
-    const [s, a, o] = await Promise.all([
-      supabase
-        .from("sorular")
-        .select("*")
-        .order("olusturma_tarihi", { ascending: false }),
-      supabase
-        .from("anlatimlar")
-        .select("*")
-        .order("olusturma_tarihi", { ascending: true }),
-      supabase.from("oylar").select("anlatim_id, kullanici_id"),
+    const [s, a, o, p] = await Promise.all([
+      tumSatirlar<Soru>((bas, son) =>
+        supabase.from("sorular").select("*")
+          .order("olusturma_tarihi", { ascending: false }).order("id")
+          .range(bas, son)),
+      tumSatirlar<Anlatim>((bas, son) =>
+        supabase.from("anlatimlar").select("*")
+          .order("olusturma_tarihi", { ascending: true }).order("id")
+          .range(bas, son)),
+      tumSatirlar<Oy>((bas, son) =>
+        supabase.from("oylar").select("anlatim_id, kullanici_id")
+          .order("anlatim_id").order("kullanici_id")
+          .range(bas, son)),
+      tumSatirlar<Profil>((bas, son) =>
+        supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url")
+          .order("kullanici_id")
+          .range(bas, son)),
     ]);
-    if (s.error) setMesaj(s.error.message);
+    if (s.error) bildir("Sorular yüklenemedi. Sayfayı yenileyip tekrar dene.");
     else setSorular(s.data ?? []);
     if (a.data) setAnlatimlar(a.data);
     if (o.data) setOylar(o.data);
-
-    const { data: p } = await supabase
-  .from("profil_kartlari")
-  .select("kullanici_id, takma_ad, avatar_url");
-if (p) {
-  const harita: Record<string, Profil> = {};
-  p.forEach((x) => (harita[x.kullanici_id] = x));
-  setProfiller(harita);
-}
+    if (p.data) {
+      const harita: Record<string, Profil> = {};
+      p.data.forEach((x) => (harita[x.kullanici_id] = x));
+      setProfiller(harita);
+    }
+    setYukleniyor(false);
   }
 
   useEffect(() => {
@@ -145,117 +184,136 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
   }, [router]);
 
   async function soruEkle() {
-    setMesaj("");
-    if (baslik.trim().length < 5) {
-  setMesaj("Başlık en az 5 karakter olmalı.");
-  return;
-}
-    const { error } = await supabase
-      .from("sorular")
-      .insert({ ders, konu, baslik, aciklama });
-    if (error) {
-      setMesaj("Hata: " + error.message);
-      return;
-    }
-    setBaslik("");
-    setAciklama("");
-    verileriGetir();
+    await tekSeferde("soru-ekle", async () => {
+      bildir("");
+      if (baslik.trim().length < 5) {
+        bildir("Başlık en az 5 karakter olmalı.");
+        return;
+      }
+      const { data, error } = await supabase
+        .from("sorular")
+        .insert({ ders, konu, baslik, aciklama })
+        .select("id")
+        .single();
+      if (error) {
+        bildir("Soru paylaşılamadı, tekrar dene.");
+        return;
+      }
+      setBaslik("");
+      setAciklama("");
+      bildir("Sorun paylaşıldı! Akışa yönlendiriliyorsun…", "bilgi");
+      router.push(data?.id ? `/sorular?soru=${data.id}` : "/sorular");
+    });
   }
 
   async function soruSil(id: string) {
-    await supabase.from("sorular").delete().eq("id", id);
-    verileriGetir();
+    if (!window.confirm("Bu soruyu silmek istediğine emin misin? Bu işlem geri alınamaz.")) return;
+    await tekSeferde(`sil-${id}`, async () => {
+      const { error } = await supabase.from("sorular").delete().eq("id", id);
+      if (error) bildir("Soru silinemedi, tekrar dene.");
+      else bildir("Soru silindi.", "bilgi");
+      await verileriGetir();
+    });
   }
 
- async function anlatimEkle(soruId: string) {
-  setMesaj("");
-  const icerik = yeniAnlatim[soruId] ?? "";
-  if (icerik.trim().length < 10) {
-    setAnlatimHata({
-      ...anlatimHata,
-      [soruId]: "Anlatım en az 10 karakter olmalı.",
+  async function anlatimEkle(soruId: string) {
+    await tekSeferde(`anlatim-${soruId}`, async () => {
+      bildir("");
+      const icerik = yeniAnlatim[soruId] ?? "";
+      if (icerik.trim().length < 10) {
+        setAnlatimHata((x) => ({ ...x, [soruId]: "Anlatım en az 10 karakter olmalı." }));
+        return;
+      }
+      setAnlatimHata((x) => ({ ...x, [soruId]: "" }));
+      const { error } = await supabase
+        .from("anlatimlar")
+        .insert({ soru_id: soruId, icerik });
+      if (error) {
+        setAnlatimHata((x) => ({ ...x, [soruId]: "Anlatım kaydedilemedi, tekrar dene." }));
+        return;
+      }
+      setYeniAnlatim((x) => ({ ...x, [soruId]: "" }));
+      await verileriGetir();
     });
-    return;
   }
-  setAnlatimHata({ ...anlatimHata, [soruId]: "" });
-  const { error } = await supabase
-    .from("anlatimlar")
-    .insert({ soru_id: soruId, icerik });
-  if (error) {
-    setAnlatimHata({
-      ...anlatimHata,
-      [soruId]: "Anlatım kaydedilemedi, tekrar dene.",
-    });
-    return;
-  }
-  setYeniAnlatim({ ...yeniAnlatim, [soruId]: "" });
-  verileriGetir();
-}
 
   async function anlatimSil(id: string) {
-    await supabase.from("anlatimlar").delete().eq("id", id);
-    verileriGetir();
+    if (!window.confirm("Bu anlatımı silmek istediğine emin misin? Bu işlem geri alınamaz.")) return;
+    await tekSeferde(`sil-${id}`, async () => {
+      const { error } = await supabase.from("anlatimlar").delete().eq("id", id);
+      if (error) bildir("Anlatım silinemedi, tekrar dene.");
+      else bildir("Anlatım silindi.", "bilgi");
+      await verileriGetir();
+    });
   }
 
   async function soruGuncelle(soruId: string) {
-    const baslikYeni = soruBaslikTaslak.trim();
-    if (baslikYeni.length < 5) {
-      setMesaj("Başlık en az 5 karakter olmalı.");
-      return;
-    }
-    const { error } = await supabase.from("sorular").update({ ders: soruDersTaslak, konu: soruKonuTaslak, baslik: baslikYeni, aciklama: soruAciklamaTaslak.trim() || null }).eq("id", soruId);
-    if (error) {
-      setMesaj("Soru güncellenemedi. Tekrar dene.");
-      return;
-    }
-    setDuzenlenenSoruId("");
-    setMesaj("Soru güncellendi.");
-    void verileriGetir();
+    await tekSeferde(`guncelle-${soruId}`, async () => {
+      const baslikYeni = soruBaslikTaslak.trim();
+      if (baslikYeni.length < 5) {
+        bildir("Başlık en az 5 karakter olmalı.");
+        return;
+      }
+      const { error } = await supabase.from("sorular").update({ ders: soruDersTaslak, konu: soruKonuTaslak, baslik: baslikYeni, aciklama: soruAciklamaTaslak.trim() || null }).eq("id", soruId);
+      if (error) {
+        bildir("Soru güncellenemedi. Tekrar dene.");
+        return;
+      }
+      setDuzenlenenSoruId("");
+      bildir("Soru güncellendi.", "bilgi");
+      await verileriGetir();
+    });
   }
 
   async function anlatimGuncelle(anlatimId: string) {
-    const icerik = anlatimTaslak.trim();
-    if (icerik.length < 10) {
-      setMesaj("Anlatım en az 10 karakter olmalı.");
-      return;
-    }
-    const { error } = await supabase.from("anlatimlar").update({ icerik }).eq("id", anlatimId);
-    if (error) {
-      setMesaj("Anlatım güncellenemedi. Tekrar dene.");
-      return;
-    }
-    setDuzenlenenAnlatimId("");
-    setMesaj("Anlatım güncellendi.");
-    void verileriGetir();
+    await tekSeferde(`guncelle-${anlatimId}`, async () => {
+      const icerik = anlatimTaslak.trim();
+      if (icerik.length < 10) {
+        bildir("Anlatım en az 10 karakter olmalı.");
+        return;
+      }
+      const { error } = await supabase.from("anlatimlar").update({ icerik }).eq("id", anlatimId);
+      if (error) {
+        bildir("Anlatım güncellenemedi. Tekrar dene.");
+        return;
+      }
+      setDuzenlenenAnlatimId("");
+      bildir("Anlatım güncellendi.", "bilgi");
+      await verileriGetir();
+    });
   }
 
   async function oyVer(anlatimId: string, verdiMi: boolean) {
-    setMesaj("");
-    if (verdiMi) {
-      await supabase
-        .from("oylar")
-        .delete()
-        .eq("anlatim_id", anlatimId)
-        .eq("kullanici_id", benimId);
-    } else {
-      const { error } = await supabase
-        .from("oylar")
-        .insert({ anlatim_id: anlatimId });
-      if (error) setMesaj("Hata: " + error.message);
-    }
-    verileriGetir();
+    await tekSeferde(`oy-${anlatimId}`, async () => {
+      const { error } = verdiMi
+        ? await supabase
+            .from("oylar")
+            .delete()
+            .eq("anlatim_id", anlatimId)
+            .eq("kullanici_id", benimId)
+        : await supabase
+            .from("oylar")
+            .insert({ anlatim_id: anlatimId });
+      if (error) bildir("Oy kaydedilemedi, tekrar dene.");
+      await verileriGetir();
+    });
   }
 
   async function sikayetEt(tur: "soru" | "anlatim", id: string) {
     const sebep = window.prompt("Neden şikâyet ediyorsun? (en az 3 karakter)");
-    if (!sebep) return;
-    const { error } = await supabase.from("sikayetler").insert({
-      sebep,
-      ...(tur === "soru" ? { soru_id: id } : { anlatim_id: id }),
+    if (sebep === null) return;
+    if (sebep.trim().length < 3) {
+      bildir("Şikâyet sebebi en az 3 karakter olmalı.");
+      return;
+    }
+    await tekSeferde(`sikayet-${id}`, async () => {
+      const { error } = await supabase.from("sikayetler").insert({
+        sebep: sebep.trim(),
+        ...(tur === "soru" ? { soru_id: id } : { anlatim_id: id }),
+      });
+      if (error) bildir("Şikâyet gönderilemedi, tekrar dene.");
+      else bildir("Şikâyetin alındı, teşekkürler.", "bilgi");
     });
-    setMesaj(
-      error ? "Hata: " + error.message : "Şikâyetin alındı, teşekkürler."
-    );
   }
 
   function oySayisi(anlatimId: string) {
@@ -338,7 +396,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
   <div className="col-span-full flex items-center justify-between gap-3 rounded-2xl border border-amber-300/20 bg-amber-300/10 p-4 text-sm text-amber-100">
     <span>Profilini tamamla: kullanıcı adı seç, istersen fotoğraf ekle.</span>
     <span className="flex shrink-0 gap-3">
-    <Link href="/profil" className="text-blue-400 underline">Tamamla</Link>
+    <Link href="/profil/duzenle" className="text-blue-400 underline">Tamamla</Link>
       <button
         onClick={() => {
           localStorage.setItem("profilHatirlatma", String(Date.now()));
@@ -351,6 +409,11 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
     </span>
   </div>
 )}
+      {mode !== "create" && mesaj && (
+        <div role={mesajTuru === "hata" ? "alert" : "status"} className={`fixed inset-x-4 bottom-24 z-50 mx-auto max-w-md rounded-2xl border px-4 py-3 text-sm shadow-2xl ${mesajTuru === "hata" ? "border-red-400/40 bg-red-950/95 text-red-100" : "border-emerald-400/40 bg-emerald-950/95 text-emerald-100"}`}>
+          {mesaj}
+        </div>
+      )}
       {mode === "discover" && <section className="col-span-full flex min-w-0 flex-col gap-3 rounded-2xl border border-white/10 bg-slate-900/75 p-4 shadow-lg shadow-black/10 sm:p-5">
   <div className="mb-1">
     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-cyan-300">Keşfet</p>
@@ -415,12 +478,15 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
 
 
       {mode !== "create" && <section className="flex min-w-0 flex-col gap-4 xl:col-start-1">
-       {gorunen.length === 0 && (
+       {yukleniyor && (
+         <p role="status" className="py-12 text-center text-sm text-slate-400">Sorular yükleniyor…</p>
+       )}
+       {!yukleniyor && gorunen.length === 0 && (
          <div className="rounded-2xl border border-dashed border-white/15 bg-slate-900/50 px-6 py-12 text-center">
            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-300/10 text-2xl text-cyan-200">?</span>
            <h2 className="mt-4 text-lg font-semibold text-white">Henüz soru yok</h2>
            <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-400">Bu filtrede henüz soru bulunamadı. İstersen ilk soruyu paylaşarak sohbeti başlat.</p>
-           <a href="#soru-paylas" className="mt-5 inline-flex rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200">Soru sor</a>
+           <Link href="/soru-ekle" className="mt-5 inline-flex rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200">Soru sor</Link>
          </div>
        )}
        {gorunen.map((s) => {
@@ -463,7 +529,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
               {s.kullanici_id === benimId ? (
                 <div className="mt-2 flex flex-wrap gap-4">
                   <button onClick={() => { setDuzenlenenSoruId(s.id); setSoruDersTaslak(s.ders); setSoruKonuTaslak(s.konu); setSoruBaslikTaslak(s.baslik); setSoruAciklamaTaslak(s.aciklama ?? ""); }} className="min-h-10 text-sm text-cyan-200 underline underline-offset-4">Düzenle</button>
-                  <button onClick={() => soruSil(s.id)} className="min-h-10 text-sm text-red-400 underline underline-offset-4">Soruyu sil</button>
+                  <button onClick={() => soruSil(s.id)} disabled={!!islemde[`sil-${s.id}`]} className="min-h-10 text-sm text-red-400 underline underline-offset-4">Soruyu sil</button>
                 </div>
               ) : (
                 <button
@@ -507,6 +573,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
                             <button onClick={() => { setDuzenlenenAnlatimId(a.id); setAnlatimTaslak(a.icerik); }} className="min-h-10 text-cyan-200 underline">Düzenle</button>
                             <button
                               onClick={() => anlatimSil(a.id)}
+                              disabled={!!islemde[`sil-${a.id}`]}
                               className="text-red-400 underline"
                             >
                               Sil
@@ -516,6 +583,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
                           <>
                             <button
                               onClick={() => oyVer(a.id, verdim)}
+                              disabled={!!islemde[`oy-${a.id}`]}
                               className={
                                 verdim
                                   ? "rounded bg-green-700 px-3 py-1 text-white"
@@ -551,9 +619,10 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
 )}
 <button
   onClick={() => anlatimEkle(s.id)}
-  className="self-start rounded bg-gray-600 px-4 py-2 text-white"
+  disabled={!!islemde[`anlatim-${s.id}`]}
+  className="self-start rounded bg-gray-600 px-4 py-2 text-white disabled:opacity-50"
 >
-  Anlat
+  {islemde[`anlatim-${s.id}`] ? "Gönderiliyor…" : "Anlat"}
 </button>
               </div>
             </article>
@@ -604,15 +673,16 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
         />
         <button
           onClick={soruEkle}
-          className="rounded-xl bg-cyan-300 px-4 py-3 font-semibold text-slate-950 transition hover:bg-cyan-200"
+          disabled={!!islemde["soru-ekle"]}
+          className="rounded-xl bg-cyan-300 px-4 py-3 font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:opacity-50"
         >
-          Soruyu paylaş
+          {islemde["soru-ekle"] ? "Paylaşılıyor…" : "Soruyu paylaş"}
         </button>
         {mesaj && (
-  <p className="text-red-400">
-    {mesaj.startsWith("Hata:") ? "Bir sorun oldu, tekrar dene." : mesaj}
-  </p>
-)}
+          <p role={mesajTuru === "hata" ? "alert" : "status"} className={mesajTuru === "hata" ? "text-red-400" : "text-emerald-400"}>
+            {mesaj}
+          </p>
+        )}
         <p className="text-sm text-gray-400">
           Telefon numarası, Instagram adı gibi kişisel bilgi paylaşma.
         </p>
