@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { DERSLER, DERS_LISTESI } from "@/lib/dersler";
 import { tumSatirlar } from "@/lib/tum-satirlar";
+import PaylasPaneli from "@/components/PaylasPaneli";
 
 type Soru = {
   id: string;
@@ -68,6 +69,8 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   const deepLinkRef = useRef("");
   const [mesajTuru, setMesajTuru] = useState<"hata" | "bilgi">("hata");
   const [yukleniyor, setYukleniyor] = useState(true);
+  const [kaydedilenler, setKaydedilenler] = useState<Set<string>>(new Set());
+  const [paylasilan, setPaylasilan] = useState<Soru | null>(null);
   const [islemde, setIslemde] = useState<Record<string, boolean>>({});
   const islemdeRef = useRef<Set<string>>(new Set());
 
@@ -102,7 +105,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   }, [mesaj, mode]);
   
   async function verileriGetir() {
-    const [s, a, o, p] = await Promise.all([
+    const [s, a, o, p, k] = await Promise.all([
       tumSatirlar<Soru>((bas, son) =>
         supabase.from("sorular").select("*")
           .order("olusturma_tarihi", { ascending: false }).order("id")
@@ -119,6 +122,10 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
         supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url")
           .order("kullanici_id")
           .range(bas, son)),
+      tumSatirlar<{ soru_id: string }>((bas, son) =>
+        supabase.from("kaydedilen_sorular").select("soru_id")
+          .order("soru_id")
+          .range(bas, son)),
     ]);
     if (s.error) bildir("Sorular yüklenemedi. Sayfayı yenileyip tekrar dene.");
     else setSorular(s.data ?? []);
@@ -129,7 +136,37 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
       p.data.forEach((x) => (harita[x.kullanici_id] = x));
       setProfiller(harita);
     }
+    if (k.data) setKaydedilenler(new Set(k.data.map((x) => x.soru_id)));
     setYukleniyor(false);
+  }
+
+  async function kaydetDegistir(soruId: string) {
+    if (!benimId) {
+      bildir("Soruları kaydetmek için giriş yapmalısın.");
+      return;
+    }
+    await tekSeferde(`kaydet-${soruId}`, async () => {
+      const kayitli = kaydedilenler.has(soruId);
+      // Update the icon right away; roll back if the request fails.
+      setKaydedilenler((x) => {
+        const y = new Set(x);
+        if (kayitli) y.delete(soruId); else y.add(soruId);
+        return y;
+      });
+      const { error } = kayitli
+        ? await supabase.from("kaydedilen_sorular").delete().eq("soru_id", soruId).eq("kullanici_id", benimId)
+        : await supabase.from("kaydedilen_sorular").insert({ soru_id: soruId });
+      if (error) {
+        setKaydedilenler((x) => {
+          const y = new Set(x);
+          if (kayitli) y.add(soruId); else y.delete(soruId);
+          return y;
+        });
+        bildir("Kaydedilemedi, tekrar dene.");
+        return;
+      }
+      bildir(kayitli ? "Kaydedilenlerden çıkarıldı." : "Kaydedildi! Profil menüsündeki Kaydedilenler’de bulabilirsin.", "bilgi");
+    });
   }
 
   useEffect(() => {
@@ -409,6 +446,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
     </span>
   </div>
 )}
+      {paylasilan && <PaylasPaneli soru={paylasilan} kapat={() => setPaylasilan(null)} />}
       {mode !== "create" && mesaj && (
         <div role={mesajTuru === "hata" ? "alert" : "status"} className={`fixed inset-x-4 bottom-28 z-[60] mx-auto max-w-md rounded-2xl border px-4 py-3 text-sm shadow-2xl ${mesajTuru === "hata" ? "border-red-400/40 bg-red-950/95 text-red-100" : "border-emerald-400/40 bg-emerald-950/95 text-emerald-100"}`}>
           {mesaj}
@@ -526,6 +564,25 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
               ) : <>
                 <h3 className="mt-1.5 text-lg font-semibold leading-snug">{s.baslik}</h3>
                 {s.aciklama && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-300">{s.aciklama}</p>}
+                <div className="-mx-2.5 mt-1 flex items-center">
+                  <button
+                    onClick={() => setPaylasilan(s)}
+                    aria-label="Paylaş ve meydan oku"
+                    className="flex h-11 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold text-slate-100 hover:bg-white/5"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" /></svg>
+                    Meydan oku
+                  </button>
+                  <button
+                    onClick={() => void kaydetDegistir(s.id)}
+                    disabled={!!islemde[`kaydet-${s.id}`]}
+                    aria-pressed={kaydedilenler.has(s.id)}
+                    aria-label={kaydedilenler.has(s.id) ? "Kaydedilenlerden çıkar" : "Kaydet"}
+                    className="ml-auto flex h-11 w-11 items-center justify-center rounded-full text-slate-100 hover:bg-white/5"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill={kaydedilenler.has(s.id) ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
+                  </button>
+                </div>
               </>}
 
               {s.kullanici_id === benimId ? (

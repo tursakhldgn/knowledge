@@ -39,7 +39,7 @@ export default function GizlilikSayfasi() {
         <ul className="list-disc space-y-2 pl-5">
           <li><strong>Hesap bilgileri:</strong> e-posta adresin, şifren (yalnızca şifrelenmiş/özetlenmiş hâliyle saklanır, biz göremeyiz), doğum yılın ve 15 yaşından büyük olduğuna dair onayın.</li>
           <li><strong>Profil bilgileri:</strong> adın, kullanıcı adın, biyografin ve profil fotoğrafın (eklediysen).</li>
-          <li><strong>Paylaştığın içerikler:</strong> soruların, anlatımların, verdiğin oylar, takip ettiğin kişiler, gönderdiğin şikâyetler ve geri bildirimler.</li>
+          <li><strong>Paylaştığın içerikler:</strong> soruların, anlatımların, verdiğin oylar, kaydettiğin sorular (yalnızca sen görürsün), takip ettiğin kişiler, gönderdiğin şikâyetler ve geri bildirimler.</li>
           <li><strong>Özel mesajlar:</strong> mesajlarının içeriği uçtan uca şifrelenir; sunucularımızda yalnızca okunamaz (şifreli) hâli tutulur ve biz içeriğini göremeyiz. Mesajın kime ve ne zaman gönderildiği, okunma zamanı, engelleme kayıtları ile şifreleme için gereken açık anahtarın ve kurtarma parolanla kilitlenmiş anahtar yedeğin saklanır.</li>
           <li><strong>KAI Koç:</strong> KAI Koç’a yazdığın soru metni ve yüklediğin soru fotoğrafı, cevap üretilebilmesi için yapay zekâ hizmet sağlayıcımıza gönderilir. Bu içerikleri kendi sunucularımızda saklamayız; yalnızca kullanım sınırını uygulamak için isteği ne zaman gönderdiğin kaydedilir.</li>
           <li><strong>Kullanım bilgileri:</strong> bildirimlerin, çevrimiçi ve “yazıyor” durumu (yalnızca anlık gösterilir, kaydedilmez) ve oturumunu açık tutmak için gereken zorunlu çerezler.</li>
