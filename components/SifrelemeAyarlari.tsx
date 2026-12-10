@@ -85,11 +85,11 @@ export default function SifrelemeAyarlari() {
       {durum === "kurulum" && <form onSubmit={kur} className="mt-5 grid gap-3">
         <label className="text-sm">Kurtarma parolası (en az 12 karakter)<input type="password" required minLength={12} autoComplete="new-password" value={parola} onChange={e=>setParola(e.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3" /></label>
         <label className="text-sm">Parolayı tekrar gir<input type="password" required minLength={12} autoComplete="new-password" value={parolaTekrar} onChange={e=>setParolaTekrar(e.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3" /></label>
-        <button disabled={islemde} className="min-h-11 rounded-xl bg-blue-600 px-4 font-semibold text-white disabled:opacity-50">{islemde ? "Kuruluyor…" : "Şifrelemeyi kur"}</button>
+        <button disabled={islemde} className="min-h-11 rounded-xl bg-blue-600 px-4 font-semibold text-on-accent disabled:opacity-50">{islemde ? "Kuruluyor…" : "Şifrelemeyi kur"}</button>
       </form>}
       {durum === "kilitli" && <form onSubmit={ac} className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
         <label className="text-sm">Kurtarma parolan<input type="password" required autoComplete="current-password" value={parola} onChange={e=>setParola(e.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3" /></label>
-        <button disabled={islemde || !parola} className="min-h-11 rounded-xl bg-blue-600 px-4 font-semibold text-white disabled:opacity-50">{islemde ? "Açılıyor…" : "Bu cihazda aç"}</button>
+        <button disabled={islemde || !parola} className="min-h-11 rounded-xl bg-blue-600 px-4 font-semibold text-on-accent disabled:opacity-50">{islemde ? "Açılıyor…" : "Bu cihazda aç"}</button>
       </form>}
       {mesaj && <p role="status" className="mt-4 text-sm text-amber-200">{mesaj}</p>}
     </section>

@@ -231,7 +231,7 @@ export default function Giris() {
   const kayitModu = aktifSekme === "kayit";
 
   return (
-    <main className="min-h-[calc(100vh-57px)] bg-[radial-gradient(ellipse_at_15%_20%,_rgba(8,145,178,0.16),_transparent_38%),#070b14] px-4 py-8 text-slate-100 sm:px-6 sm:py-14">
+    <main className="min-h-[calc(100vh-57px)] bg-slate-950 px-4 py-8 text-slate-100 sm:px-6 sm:py-14">
       <div className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-3xl border border-white/10 bg-slate-900/80 shadow-2xl shadow-black/30 md:grid-cols-[0.95fr_1.05fr]">
         <section className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-cyan-950 via-slate-900 to-slate-950 p-10 md:flex lg:p-12">
           <div className="pointer-events-none absolute -bottom-16 -left-12 h-72 w-72 rounded-full bg-cyan-300/10 blur-3xl" />

@@ -183,7 +183,7 @@ export default function KaiKocPage() {
 
   return (
     <>
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 bg-[linear-gradient(to_bottom,#000000_0%,#02030a_45%,#0a1236_80%,#14246b_100%)]" />
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 bg-[linear-gradient(to_bottom,var(--k-slate-950)_0%,var(--k-slate-950)_45%,var(--k-acc-950)_100%)]" />
 
       <main className="relative z-10 mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pt-8 text-slate-100 sm:px-6">
         {oturumKontrolu ? (
@@ -195,7 +195,7 @@ export default function KaiKocPage() {
             <Yildiz className="h-14 w-14" />
             <h1 className="mt-6 text-3xl font-light tracking-tight sm:text-4xl">KAI Koç</h1>
             <p className="mt-3 max-w-sm text-slate-300">Yapamadığın soruyu yükle, yapay zekâdan anında çözüm al. Başlamak için giriş yapmalısın.</p>
-            <Link href="/giris" className="mt-6 rounded-full bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-500">Giriş / Kayıt</Link>
+            <Link href="/giris" className="mt-6 rounded-full bg-blue-600 px-6 py-3 font-semibold text-on-accent transition hover:bg-blue-500">Giriş / Kayıt</Link>
           </div>
         ) : !sohbetVar ? (
           <div className="flex flex-1 flex-col items-center justify-center pb-40 text-center">
@@ -245,18 +245,18 @@ export default function KaiKocPage() {
 
             <div className="mb-2 flex items-center gap-2 px-1">
               <label htmlFor="kai-ders" className="sr-only">Ders</label>
-              <select id="kai-ders" value={ders} onChange={(e) => setDers(e.target.value)} className="max-w-[60%] truncate rounded-full border border-white/15 bg-[#12183a]/80 px-3 py-1.5 text-xs text-slate-200 outline-none backdrop-blur focus:border-blue-400">
+              <select id="kai-ders" value={ders} onChange={(e) => setDers(e.target.value)} className="max-w-[60%] truncate rounded-full border border-white/15 bg-slate-900/80 px-3 py-1.5 text-xs text-slate-200 outline-none backdrop-blur focus:border-blue-400">
                 <option value="">Ders: KAI anlasın</option>
                 {DERS_LISTESI.map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
             </div>
 
-            <div className="rounded-[1.75rem] border border-white/15 bg-[#1b2142]/70 p-2 shadow-2xl shadow-black/40 backdrop-blur-xl">
+            <div className="rounded-[1.75rem] border border-white/15 bg-slate-800/70 p-2 shadow-2xl shadow-black/40 backdrop-blur-xl">
               {gorsel && (
                 <div className="relative mb-2 ml-1 mt-1 inline-block">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={gorsel} alt="Eklenen soru fotoğrafı" className="h-20 w-20 rounded-2xl bg-white object-cover" />
-                  <button type="button" onClick={() => setGorsel("")} aria-label="Fotoğrafı kaldır" className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-black text-sm font-bold text-white ring-1 ring-white/30 hover:bg-slate-800">×</button>
+                  <button type="button" onClick={() => setGorsel("")} aria-label="Fotoğrafı kaldır" className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-black text-sm font-bold text-on-accent ring-1 ring-white/30 hover:bg-slate-800">×</button>
                 </div>
               )}
               <div className="flex items-end gap-1">
@@ -275,7 +275,7 @@ export default function KaiKocPage() {
                   placeholder="KAI'ya Sor"
                   className="max-h-32 min-w-0 flex-1 resize-none bg-transparent px-2 py-[0.7rem] text-base leading-6 text-slate-100 outline-none placeholder:text-slate-400"
                 />
-                <button type="button" onClick={() => void cozdur()} disabled={!gonderilebilir} aria-label="Çözümü al" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white transition hover:bg-blue-500 disabled:bg-white/10 disabled:text-slate-500">
+                <button type="button" onClick={() => void cozdur()} disabled={!gonderilebilir} aria-label="Çözümü al" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-600 text-on-accent transition hover:bg-blue-500 disabled:bg-white/10 disabled:text-slate-500">
                   {yukleniyor ? (
                     <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
                   ) : (

@@ -56,7 +56,7 @@ export default function GeriBildirim() {
   const alan = "mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20";
 
   return (
-    <main className="min-h-[calc(100vh-57px)] bg-[radial-gradient(ellipse_at_15%_20%,_rgba(8,145,178,0.12),_transparent_38%),#070b14] px-4 py-8 pb-28 text-slate-100 sm:px-6 sm:py-14">
+    <main className="min-h-[calc(100vh-57px)] bg-slate-950 px-4 py-8 pb-28 text-slate-100 sm:px-6 sm:py-14">
       <section className="mx-auto max-w-2xl">
         <p className="text-xs font-semibold uppercase tracking-[0.22em] text-cyan-300">Erken erişim</p>
         <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-100 sm:text-4xl">

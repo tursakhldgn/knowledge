@@ -328,18 +328,18 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
 
   function Yazar({ p }: { p?: Profil }) {
   const icerik = (
-    <span className="flex items-center gap-2 text-sm text-gray-400">
-      <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-gray-700 text-xs">
+    <span className="flex items-center gap-2.5 text-sm font-semibold text-slate-100">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white text-sm font-bold text-slate-950 ring-2 ring-cyan-300 ring-offset-2 ring-offset-slate-950">
         {p?.avatar_url ? (
           <img src={p.avatar_url} alt="" className="h-full w-full object-cover" />
         ) : (
-          "👤"
+          (p?.takma_ad?.[0] ?? "?").toLocaleUpperCase("tr-TR")
         )}
       </span>
-      {p?.takma_ad ? "@" + p.takma_ad : "isimsiz"}
+      {p?.takma_ad ?? "isimsiz"}
     </span>
   );
-  return p?.kullanici_id ? <Link href={`/profil/${p.kullanici_id}`} className="w-fit rounded-md outline-none hover:text-cyan-200 focus-visible:ring-2 focus-visible:ring-cyan-300">{icerik}</Link> : icerik;
+  return p?.kullanici_id ? <Link href={`/profil/${p.kullanici_id}`} className="w-fit rounded-md outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-cyan-300">{icerik}</Link> : icerik;
 }
 
   const gorunen = sorular.filter((s) => {
@@ -386,10 +386,10 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
     "w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20";
 
   return (
-    <main data-app-theme="light" className={`mx-auto grid min-h-dvh w-full max-w-screen-2xl grid-cols-1 content-start gap-5 px-4 pt-6 pb-28 text-slate-100 sm:px-6 sm:pt-8 xl:px-8 xl:pt-10 ${mode === "create" ? "max-w-3xl" : "xl:grid-cols-1"}`}>
-      {mode === "home" && <header className="col-span-full flex items-center justify-between border-b border-slate-200 pb-4">
-        <div><h1 className="text-2xl font-bold tracking-tight text-slate-900">Sorular</h1><p className="mt-1 text-sm text-slate-500">Topluluğun paylaştığı sorular</p></div>
-        <Link href="/soru-ekle" aria-label="Soru paylaş" className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-teal-700 text-2xl font-medium text-white transition hover:bg-teal-800">+</Link>
+    <main data-app-theme="light" className={`mx-auto grid min-h-dvh w-full grid-cols-1 content-start gap-5 px-4 pt-6 pb-28 text-slate-100 sm:px-6 sm:pt-8 xl:px-8 xl:pt-10 ${mode === "create" ? "max-w-3xl" : "max-w-xl"}`}>
+      {mode === "home" && <header className="col-span-full flex items-center justify-between border-b border-white/10 pb-4">
+        <div><h1 className="text-xl font-bold text-slate-100">Akış</h1><p className="mt-0.5 text-sm text-slate-400">Topluluğun paylaştığı sorular</p></div>
+        <Link href="/soru-ekle" aria-label="Soru paylaş" className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-blue-600 text-2xl font-medium text-on-accent transition hover:bg-blue-500">+</Link>
       </header>}
    
     {profilEksik && (
@@ -402,7 +402,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
           localStorage.setItem("profilHatirlatma", String(Date.now()));
           setProfilEksik(false);
         }}
-        className="text-gray-400 underline"
+        className="text-slate-400 underline"
       >
         Sonra
       </button>
@@ -410,7 +410,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
   </div>
 )}
       {mode !== "create" && mesaj && (
-        <div role={mesajTuru === "hata" ? "alert" : "status"} className={`fixed inset-x-4 bottom-24 z-50 mx-auto max-w-md rounded-2xl border px-4 py-3 text-sm shadow-2xl ${mesajTuru === "hata" ? "border-red-400/40 bg-red-950/95 text-red-100" : "border-emerald-400/40 bg-emerald-950/95 text-emerald-100"}`}>
+        <div role={mesajTuru === "hata" ? "alert" : "status"} className={`fixed inset-x-4 bottom-28 z-[60] mx-auto max-w-md rounded-2xl border px-4 py-3 text-sm shadow-2xl ${mesajTuru === "hata" ? "border-red-400/40 bg-red-950/95 text-red-100" : "border-emerald-400/40 bg-emerald-950/95 text-emerald-100"}`}>
           {mesaj}
         </div>
       )}
@@ -498,12 +498,14 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
             <article
               key={s.id}
               id={`soru-${s.id}`}
-              className="rounded-2xl border border-white/10 bg-slate-900/75 p-5 shadow-lg shadow-black/10 transition duration-200 hover:-translate-y-0.5 hover:border-cyan-300/25 hover:shadow-xl hover:shadow-black/20 sm:p-6"
+              className="border-b border-white/10 pb-6 sm:rounded-2xl sm:border sm:bg-slate-900 sm:p-5"
             >
-              <p className="text-sm text-gray-400">
-                {s.ders} · {s.konu}
+              <div className="flex items-center justify-between gap-3">
+                <Yazar p={profiller[s.kullanici_id]} />
+              </div>
+              <p className="mt-2 text-xs font-semibold text-cyan-300">
+                {s.ders} / {s.konu}
               </p>
-              <Yazar p={profiller[s.kullanici_id]} />
               {duzenlenenSoruId === s.id ? (
                 <div className="mt-3 flex min-w-0 flex-col gap-3">
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -522,7 +524,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
                   </div>
                 </div>
               ) : <>
-                <h3 className="mt-3 text-xl font-bold leading-snug tracking-tight">{s.baslik}</h3>
+                <h3 className="mt-1.5 text-lg font-semibold leading-snug">{s.baslik}</h3>
                 {s.aciklama && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-300">{s.aciklama}</p>}
               </>}
 
@@ -534,7 +536,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
               ) : (
                 <button
                   onClick={() => sikayetEt("soru", s.id)}
-                  className="mt-2 text-sm text-gray-400 underline"
+                  className="mt-2 text-sm text-slate-400 underline"
                 >
                   Şikâyet et
                 </button>
@@ -567,7 +569,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
                       <div className="mt-2 flex items-center gap-3">
                         {benimki ? (
                           <>
-                            <span className="text-gray-400">
+                            <span className="text-slate-400">
                               👍 {oySayisi(a.id)} · senin anlatımın
                             </span>
                             <button onClick={() => { setDuzenlenenAnlatimId(a.id); setAnlatimTaslak(a.icerik); }} className="min-h-10 text-cyan-200 underline">Düzenle</button>
@@ -584,17 +586,16 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
                             <button
                               onClick={() => oyVer(a.id, verdim)}
                               disabled={!!islemde[`oy-${a.id}`]}
-                              className={
-                                verdim
-                                  ? "rounded bg-green-700 px-3 py-1 text-white"
-                                  : "rounded border border-gray-500 px-3 py-1"
-                              }
+                              aria-pressed={verdim}
+                              aria-label={verdim ? "Oyunu geri al" : "İşe yaradı olarak işaretle"}
+                              className="flex min-h-11 items-center gap-2 rounded-full pr-2 text-sm font-semibold text-slate-100 disabled:opacity-60"
                             >
-                              👍 İşe yaradı · {oySayisi(a.id)}
+                              <span aria-hidden="true" className={`h-6 w-6 rounded-full border-2 transition ${verdim ? "border-slate-100 bg-slate-100" : "border-cyan-300"}`} />
+                              {oySayisi(a.id)} oy
                             </button>
                             <button
                               onClick={() => sikayetEt("anlatim", a.id)}
-                              className="text-gray-400 underline"
+                              className="text-slate-400 underline"
                             >
                               Şikâyet et
                             </button>
@@ -620,7 +621,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
 <button
   onClick={() => anlatimEkle(s.id)}
   disabled={!!islemde[`anlatim-${s.id}`]}
-  className="self-start rounded bg-gray-600 px-4 py-2 text-white disabled:opacity-50"
+  className="self-start rounded bg-gray-600 px-4 py-2 text-on-accent disabled:opacity-50"
 >
   {islemde[`anlatim-${s.id}`] ? "Gönderiliyor…" : "Anlat"}
 </button>
@@ -683,7 +684,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
             {mesaj}
           </p>
         )}
-        <p className="text-sm text-gray-400">
+        <p className="text-sm text-slate-400">
           Telefon numarası, Instagram adı gibi kişisel bilgi paylaşma.
         </p>
       </section>}

@@ -64,7 +64,7 @@ export default function HesapSilme() {
   if (silindi) return <main className="mx-auto min-h-dvh w-full max-w-2xl px-4 py-8 pb-28 text-slate-100 sm:px-6">
     <h1 className="text-2xl font-bold">Hesabın silindi</h1>
     <p role="status" className="mt-2 text-sm leading-6 text-slate-400">Hesabın ve tüm verilerin kalıcı olarak kaldırıldı. Knowledge’ı kullandığın için teşekkürler.</p>
-    <Link href="/giris" className="mt-6 inline-block rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white">Giriş sayfasına dön</Link>
+    <Link href="/giris" className="mt-6 inline-block rounded-xl bg-blue-600 px-4 py-3 font-semibold text-on-accent">Giriş sayfasına dön</Link>
   </main>;
 
   return <main className="mx-auto min-h-dvh w-full max-w-2xl px-4 py-8 pb-28 text-slate-100 sm:px-6">
@@ -83,7 +83,7 @@ export default function HesapSilme() {
       <label className="text-sm">Onaylamak için <strong className="text-red-300">{ONAY_METNI}</strong> yaz
         <input type="text" required autoComplete="off" value={onay} onChange={e => setOnay(e.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3" />
       </label>
-      <button disabled={islemde || !sifre || !onayDogru} className="min-h-11 rounded-xl bg-red-600 px-4 font-semibold text-white disabled:opacity-50">
+      <button disabled={islemde || !sifre || !onayDogru} className="min-h-11 rounded-xl bg-red-600 px-4 font-semibold text-on-accent disabled:opacity-50">
         {islemde ? "Siliniyor…" : "Hesabımı kalıcı olarak sil"}
       </button>
       {mesaj && <p role="alert" className="text-sm text-amber-200">{mesaj}</p>}

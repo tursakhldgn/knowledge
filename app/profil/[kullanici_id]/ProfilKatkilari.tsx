@@ -106,10 +106,10 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
       </section>
       <div className="grid grid-cols-2 gap-2 pb-5">
         {benimProfilim ? <>
-          <Link href="/profil/duzenle" className="flex min-h-10 items-center justify-center rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white">Düzenle</Link>
+          <Link href="/profil/duzenle" className="flex min-h-10 items-center justify-center rounded-lg bg-blue-600 px-3 text-sm font-semibold text-on-accent">Düzenle</Link>
           <button onClick={() => setQrAcik(true)} className="min-h-10 rounded-lg bg-white/10 px-3 text-sm font-semibold text-white">Profili paylaş</button>
         </> : <>
-          <button disabled={takipIslemi} onClick={() => void takipDegistir()} className={`min-h-10 rounded-lg px-3 text-sm font-semibold ${takipEdiyor ? "bg-white/10 text-white" : "bg-blue-600 text-white"}`}>{takipEdiyor ? "Takip ediliyor" : "Takip et"}</button>
+          <button disabled={takipIslemi} onClick={() => void takipDegistir()} className={`min-h-10 rounded-lg px-3 text-sm font-semibold ${takipEdiyor ? "bg-white/10 text-on-accent" : "bg-blue-600 text-on-accent"}`}>{takipEdiyor ? "Takip ediliyor" : "Takip et"}</button>
           <Link href={`/mesajlar?kullanici=${profil.kullanici_id}`} className="flex min-h-10 items-center justify-center rounded-lg bg-white/10 px-3 text-sm font-semibold text-white">Mesaj</Link>
         </>}
       </div>
@@ -128,12 +128,12 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
       </div>
       {hata && <p role="alert" className="mt-4 text-sm text-rose-300">{hata}</p>}
       {qrAcik && <div role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setQrAcik(false); }} className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4">
-        <section role="dialog" aria-modal="true" aria-labelledby="profil-qr-baslik" className="w-full max-w-sm rounded-3xl border border-white/10 bg-[#171922] p-6 text-center shadow-2xl">
+        <section role="dialog" aria-modal="true" aria-labelledby="profil-qr-baslik" className="w-full max-w-sm rounded-3xl border border-white/10 bg-slate-900 p-6 text-center shadow-2xl">
           <h2 id="profil-qr-baslik" className="text-xl font-bold">Profilini paylaş</h2>
           <p className="mt-2 text-sm text-slate-400">Bu QR kodu taratarak profiline ulaşabilirler.</p>
-          <div className="mx-auto mt-5 inline-flex rounded-2xl bg-white p-4"><QRCodeSVG value={profilUrl} size={220} level="M" includeMargin /></div>
+          <div className="mx-auto mt-5 inline-flex rounded-2xl bg-slate-900 p-4"><QRCodeSVG value={profilUrl} size={220} level="M" includeMargin /></div>
           <p className="mt-4 truncate text-xs text-slate-500">@{profil.takma_ad}</p>
-          <button onClick={() => setQrAcik(false)} className="mt-5 min-h-11 w-full rounded-xl bg-blue-600 font-semibold text-white">Kapat</button>
+          <button onClick={() => setQrAcik(false)} className="mt-5 min-h-11 w-full rounded-xl bg-blue-600 font-semibold text-on-accent">Kapat</button>
         </section>
       </div>}
     </>}
