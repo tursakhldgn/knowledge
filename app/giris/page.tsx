@@ -19,6 +19,7 @@ export default function Giris() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [sifre, setSifre] = useState("");
+  const [sifirlamaGonderiliyor, setSifirlamaGonderiliyor] = useState(false);
   const [dmKurtarmaParolasi, setDmKurtarmaParolasi] = useState("");
   const [dmKurtarmaParolasiTekrar, setDmKurtarmaParolasiTekrar] = useState("");
   const [dogumYili, setDogumYili] = useState("");
@@ -159,6 +160,26 @@ export default function Giris() {
     }
   }
 
+  async function sifremiUnuttum() {
+    if (sifirlamaGonderiliyor) return;
+    const adres = email.trim();
+    if (!adres) {
+      setMesaj("Önce hesabına kayıtlı e-posta adresini yaz, sonra “Şifremi unuttum”a bas.");
+      return;
+    }
+    setSifirlamaGonderiliyor(true);
+    setMesaj("");
+    const { error } = await supabase.auth.resetPasswordForEmail(adres, {
+      redirectTo: `${window.location.origin}/sifre-yenile`,
+    });
+    setSifirlamaGonderiliyor(false);
+    if (error) {
+      setMesaj("Sıfırlama bağlantısı gönderilemedi. Biraz sonra tekrar dene.");
+      return;
+    }
+    setMesaj("Bu adrese kayıtlı bir hesap varsa şifre sıfırlama bağlantısı gönderdik. Gelen kutunu (ve gereksiz klasörünü) kontrol et; bağlantıyı bu cihazda, bu tarayıcıda aç.");
+  }
+
   async function girisYap() {
     setMesaj("");
     const { data, error } = await supabase.auth.signInWithPassword({
@@ -256,6 +277,11 @@ export default function Giris() {
             <label className="text-sm font-medium text-slate-300">Şifre
               <input className={kutu + " mt-1.5"} type="password" autoComplete={kayitModu ? "new-password" : "current-password"} placeholder="En az 6 karakter" minLength={6} value={sifre} onChange={(e) => setSifre(e.target.value)} required />
             </label>
+            {!kayitModu && (
+              <button type="button" onClick={() => void sifremiUnuttum()} disabled={sifirlamaGonderiliyor} className="-mt-2 self-end text-sm text-cyan-300 underline-offset-2 hover:underline disabled:opacity-60">
+                {sifirlamaGonderiliyor ? "Gönderiliyor…" : "Şifremi unuttum"}
+              </button>
+            )}
 
             {kayitModu && <>
               <div className="rounded-xl border border-cyan-300/15 bg-cyan-300/5 p-3">

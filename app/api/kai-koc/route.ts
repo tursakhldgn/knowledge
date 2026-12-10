@@ -67,22 +67,17 @@ export async function POST(request: Request) {
   }
   if (!temizMetin && !gorselParcasi) return hata("Soruyu yaz ya da fotoğrafını yükle.", 400);
 
-  const simdi = Date.now();
-  const [saatlik, gunluk] = await Promise.all([
-    supabase.from("kai_koc_kullanimlari").select("id", { count: "exact", head: true })
-      .gte("olusturuldu_at", new Date(simdi - 3_600_000).toISOString()),
-    supabase.from("kai_koc_kullanimlari").select("id", { count: "exact", head: true })
-      .gte("olusturuldu_at", new Date(simdi - 86_400_000).toISOString()),
-  ]);
-  if (saatlik.error || gunluk.error) return hata("Kullanım hakkın kontrol edilemedi. Biraz sonra tekrar dene.", 500);
-  if ((saatlik.count ?? 0) >= SAATLIK_LIMIT) return hata(`Saatte en fazla ${SAATLIK_LIMIT} soru çözdürebilirsin. Biraz sonra tekrar dene.`, 429);
-  if ((gunluk.count ?? 0) >= GUNLUK_LIMIT) return hata(`Günlük ${GUNLUK_LIMIT} soru hakkını doldurdun. Yarın tekrar gel.`, 429);
-
-  const { data: kayit, error: kayitHatasi } = await supabase
-    .from("kai_koc_kullanimlari").insert({}).select("id").single();
-  if (kayitHatasi || !kayit) return hata("İstek kaydedilemedi. Biraz sonra tekrar dene.", 500);
-
-  const iadeEt = async () => { await supabase.from("kai_koc_kullanimlari").delete().eq("id", kayit.id); };
+  // Counting and recording happen together in the database, so the limit
+  // can't be bypassed or raced. A used slot is not given back on failure.
+  const { error: hakHatasi } = await supabase.rpc("kai_koc_hak_kullan", {
+    saatlik_limit: SAATLIK_LIMIT,
+    gunluk_limit: GUNLUK_LIMIT,
+  });
+  if (hakHatasi) {
+    if (hakHatasi.message.includes("KAI_SAATLIK_LIMIT")) return hata(`Saatte en fazla ${SAATLIK_LIMIT} soru çözdürebilirsin. Biraz sonra tekrar dene.`, 429);
+    if (hakHatasi.message.includes("KAI_GUNLUK_LIMIT")) return hata(`Günlük ${GUNLUK_LIMIT} soru hakkını doldurdun. Yarın tekrar gel.`, 429);
+    return hata("Kullanım hakkın kontrol edilemedi. Biraz sonra tekrar dene.", 500);
+  }
 
   const icerik: Array<Record<string, unknown>> = [];
   if (gorselParcasi) {
@@ -115,18 +110,15 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(55_000),
     });
     if (!yanit.ok) {
-      await iadeEt();
       return hata("KAI Koç şu an cevap veremedi. Biraz sonra tekrar dene.", 502);
     }
     const sonuc = (await yanit.json()) as { choices?: Array<{ message?: { content?: string | null } }> };
     const cevap = (sonuc.choices?.[0]?.message?.content ?? "").trim();
     if (!cevap) {
-      await iadeEt();
       return hata("KAI Koç boş cevap döndürdü. Tekrar dene.", 502);
     }
     return Response.json({ cevap });
   } catch {
-    await iadeEt();
     return hata("KAI Koç zamanında cevap veremedi. Tekrar dene.", 504);
   }
 }

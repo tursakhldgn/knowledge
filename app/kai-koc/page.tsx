@@ -284,6 +284,9 @@ export default function KaiKocPage() {
                 </button>
               </div>
             </div>
+            <p className="mt-2 px-2 text-center text-[11px] leading-4 text-slate-500">
+              KAI hata yapabilir. Sorun, yanıt için yapay zekâ sağlayıcısına gönderilir; fotoğrafta adın ya da yüzün olmasın. <Link href="/gizlilik" className="underline">Gizlilik</Link>
+            </p>
           </div>
         </div>
       )}

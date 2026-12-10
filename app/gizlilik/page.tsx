@@ -41,6 +41,7 @@ export default function GizlilikSayfasi() {
           <li><strong>Profil bilgileri:</strong> adın, kullanıcı adın, biyografin ve profil fotoğrafın (eklediysen).</li>
           <li><strong>Paylaştığın içerikler:</strong> soruların, anlatımların, verdiğin oylar, takip ettiğin kişiler, gönderdiğin şikâyetler ve geri bildirimler.</li>
           <li><strong>Özel mesajlar:</strong> mesajlarının içeriği uçtan uca şifrelenir; sunucularımızda yalnızca okunamaz (şifreli) hâli tutulur ve biz içeriğini göremeyiz. Mesajın kime ve ne zaman gönderildiği, okunma zamanı, engelleme kayıtları ile şifreleme için gereken açık anahtarın ve kurtarma parolanla kilitlenmiş anahtar yedeğin saklanır.</li>
+          <li><strong>KAI Koç:</strong> KAI Koç’a yazdığın soru metni ve yüklediğin soru fotoğrafı, cevap üretilebilmesi için yapay zekâ hizmet sağlayıcımıza gönderilir. Bu içerikleri kendi sunucularımızda saklamayız; yalnızca kullanım sınırını uygulamak için isteği ne zaman gönderdiğin kaydedilir.</li>
           <li><strong>Kullanım bilgileri:</strong> bildirimlerin, çevrimiçi ve “yazıyor” durumu (yalnızca anlık gösterilir, kaydedilmez) ve oturumunu açık tutmak için gereken zorunlu çerezler.</li>
           <li><strong>Cihazında tutulan bilgiler:</strong> bu cihazdan hesap açıldığını gösteren bir kayıt, görünüm tercihlerin ve mesaj şifreleme anahtarın tarayıcında saklanır; bunlar sunucularımıza gönderilmez.</li>
         </ul>
@@ -48,12 +49,12 @@ export default function GizlilikSayfasi() {
 
       <Bolum baslik="3. Hangi amaçlarla ve hangi hukuki sebeplerle?">
         <ul className="list-disc space-y-2 pl-5">
-          <li>Hesabını oluşturmak, giriş yapmanı sağlamak ve uygulamanın özelliklerini (soru-cevap, oylama, sıralama, mesajlaşma, bildirimler) sunmak: <em>bir sözleşmenin kurulması veya ifasıyla doğrudan ilgili olması</em> (KVKK m. 5/2-c).</li>
-          <li>Uygulamanın 15 yaş ve üzeri kullanıcılara açık olmasını sağlamak, aynı kişinin çok sayıda hesap açmasını önlemek, şikâyetleri incelemek ve topluluğu kötüye kullanıma karşı korumak: <em>meşru menfaatimiz</em> (KVKK m. 5/2-f).</li>
+          <li>Hesabını oluşturmak, giriş yapmanı sağlamak ve uygulamanın özelliklerini (soru-cevap, oylama, sıralama, mesajlaşma, bildirimler, KAI Koç ile soru çözümü) sunmak: <em>bir sözleşmenin kurulması veya ifasıyla doğrudan ilgili olması</em> (KVKK m. 5/2-c).</li>
+          <li>Uygulamanın 15 yaş ve üzeri kullanıcılara açık olmasını sağlamak, KAI Koç kullanımını sınırlamak, aynı kişinin çok sayıda hesap açmasını önlemek, şikâyetleri incelemek ve topluluğu kötüye kullanıma karşı korumak: <em>meşru menfaatimiz</em> (KVKK m. 5/2-f).</li>
           <li>Hukuki bir uyuşmazlıkta hakkımızı kullanmak veya korumak: <em>bir hakkın tesisi, kullanılması veya korunması</em> (KVKK m. 5/2-e).</li>
           <li>Yasal bir talep ya da yükümlülük olduğunda yetkili kurumlara bilgi vermek: <em>hukuki yükümlülüğün yerine getirilmesi</em> (KVKK m. 5/2-ç).</li>
         </ul>
-        <p>Özel nitelikli kişisel veri (sağlık, din, etnik köken vb.) istemiyoruz. Lütfen soru, anlatım ve profilinde bu tür bilgileri ya da telefon numarası gibi iletişim bilgilerini paylaşma.</p>
+        <p>Özel nitelikli kişisel veri (sağlık, din, etnik köken vb.) istemiyoruz. Lütfen soru, anlatım, profilinde ve KAI Koç’a yüklediğin fotoğraflarda bu tür bilgileri ya da telefon numarası gibi iletişim bilgilerini paylaşma.</p>
       </Bolum>
 
       <Bolum baslik="4. Verilerin nasıl toplanıyor?">
@@ -63,7 +64,7 @@ export default function GizlilikSayfasi() {
       <Bolum baslik="5. Verilerini kimlerle paylaşıyoruz?">
         <p>Verilerini satmıyoruz ve reklam amacıyla kimseyle paylaşmıyoruz.</p>
         <p><strong>Diğer kullanıcılar:</strong> kullanıcı adın, adın, profil fotoğrafın, biyografin, soruların, anlatımların ve aldığın oylar uygulamadaki diğer kullanıcılara görünür. E-posta adresin ve doğum yılın kimseye gösterilmez.</p>
-        <p><strong>Hizmet sağlayıcılar:</strong> uygulamayı çalıştırmak için altyapı hizmeti aldığımız şirketler verilerini bizim adımıza işler: Supabase (veritabanı, giriş sistemi, dosya depolama ve hesap e-postaları) ve Vercel (uygulamanın yayınlanması). Bu şirketlerin sunucuları yurt dışında bulunabilir.</p>
+        <p><strong>Hizmet sağlayıcılar:</strong> uygulamayı çalıştırmak için altyapı hizmeti aldığımız şirketler verilerini bizim adımıza işler: Supabase (veritabanı, giriş sistemi, dosya depolama ve hesap e-postaları), Vercel (uygulamanın yayınlanması) ve OpenAI (KAI Koç’a gönderdiğin soruların yanıtlanması). OpenAI’ın sunucuları ABD’dedir; diğer şirketlerin sunucuları yurt dışında bulunabilir.</p>
         <p><strong>Yurt dışına aktarım:</strong> bu nedenle verilerin yurt dışına aktarılmaktadır. Bu aktarım KVKK m. 9 kapsamında, Kişisel Verileri Koruma Kurulu tarafından ilan edilen standart sözleşmeler yoluyla sağlanan uygun güvencelere dayanılarak yapılır.</p>
         <p><strong>Yetkili kurumlar:</strong> yalnızca kanunen zorunlu olduğunda, yetkili kamu kurum ve kuruluşlarıyla paylaşılır.</p>
       </Bolum>
