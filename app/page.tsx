@@ -137,7 +137,7 @@ export default function Home() {
         </section>
 
         <footer className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-6 text-sm text-slate-500 sm:flex-row sm:items-center">
-          <p>Knowledge — merak edenler için bir topluluk.</p>
+          <p>Knowledge — merak edenler için bir topluluk. · <Link href="/gizlilik" className="underline underline-offset-2 hover:text-slate-300">Gizlilik ve KVKK</Link></p>
           <Link href="/giris" className="font-medium text-cyan-200 transition hover:text-cyan-100">Topluluğa katıl →</Link>
         </footer>
       </div>

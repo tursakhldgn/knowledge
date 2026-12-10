@@ -275,6 +275,9 @@ export default function Giris() {
                 <input type="checkbox" checked={onay} onChange={(e) => setOnay(e.target.checked)} className="mt-1 h-4 w-4 accent-cyan-300" />
                 15 yaşından büyük olduğumu onaylıyorum.
               </label>
+              <p className="text-xs leading-5 text-slate-500">
+                Hesap oluşturarak kişisel verilerinin <a href="/gizlilik" target="_blank" rel="noopener" className="text-cyan-300 underline underline-offset-2">Gizlilik ve KVKK Aydınlatma Metni</a>’nde anlatıldığı şekilde işleneceğini bildiğini kabul edersin.
+              </p>
             </>}
 
             <button type="submit" disabled={kayitIsleniyor} className="mt-1 rounded-xl bg-cyan-300 px-4 py-3.5 font-semibold text-slate-950 shadow-lg shadow-cyan-950/20 transition hover:-translate-y-0.5 hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-60">
