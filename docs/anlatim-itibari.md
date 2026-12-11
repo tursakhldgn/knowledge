@@ -17,6 +17,14 @@ Rozet puanı, faydalı oyu 1, yeterince faydalı değil oyunu 0,25 ve yanlış b
 | Üstat | 100 | 800 | %86 |
 | Bilge | 150 | 1.500 | %90 |
 
+## Rozetlerin askıya alınması
+
+Rozetler kalıcı değildir (`202612110001_rozet_askiya_alma.sql`):
+
+- İtibar zamanla ağırlıklandırılır: bir anlatımın aldığı oyların etkisi, anlatım eskidikçe yarılanır (yarı ömür 180 gün). Güven aralığı yine gerçek oy sayısıyla hesaplandığı için yalnızca hareketsiz kalmak itibarı düşürmez.
+- Son 60 günde yazılan anlatımlar en az 15 değerlendirme aldıysa, her rozet için son dönem güveninin rozet eşiğinin en fazla 10 puan altında olması gerekir. Değilse rozet uygun seviyeye iner; son dönem güveni %40'ın altındaysa tüm rozetler askıya alınır ve “Dikkat” rozeti gösterilir.
+- Askıya alınan rozet `askidaki_rozet` alanında görünür ve yeni anlatımlar faydalı bulundukça kendiliğinden geri gelir.
+
 ## Geçici anlatım kısıtları
 
 Son 30 günde, her biri en az 5 farklı kişiden oy alan en az 3 anlatımın %80 veya fazlası “Yeterince faydalı değil” ya da “Yanlış bilgi” olarak işaretlenmeli; toplam değerlendirme sayısı da en az 20 olmalıdır. Kısıt seviyeleri:
