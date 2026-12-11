@@ -5,23 +5,24 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { supabase } from "@/lib/supabase";
+import RozetGorseli from "@/components/RozetGorseli";
 
 type Profil = { kullanici_id: string; takma_ad: string | null; avatar_url: string | null; biyografi?: string | null; ad?: string | null };
 type Soru = { id: string; ders: string; konu: string; baslik: string; aciklama: string | null; olusturma_tarihi: string };
 type Anlatim = { id: string; soru_id: string; icerik: string; olusturma_tarihi: string };
 type AnlatimItibari = { anlatim_sayisi: number; oy_sayisi: number; faydali_sayisi: number; yetersiz_sayisi: number; yanlis_sayisi: number; guven_yuzdesi: number; rozet: string | null; olumsuz_rozet: string | null; rozet_seviyesi?: number; askidaki_rozet?: string | null; son_donem_oy?: number; son_donem_guven_yuzdesi?: number };
-// Badge ladder: name, icon and what it takes (explanations, ratings, minimum confidence %).
+// Badge ladder: name and what it takes (explanations, ratings, minimum confidence %).
 const ROZET_BILGI = [
-  { ad: "Yardımsever", simge: "🤝", anlatim: 1, oy: 3, guven: 50 },
-  { ad: "Katkıcı", simge: "✋", anlatim: 3, oy: 10, guven: 55 },
-  { ad: "Açıklayıcı", simge: "💡", anlatim: 5, oy: 25, guven: 60 },
-  { ad: "Öğretici", simge: "📘", anlatim: 10, oy: 50, guven: 65 },
-  { ad: "Güvenilir", simge: "🛡️", anlatim: 20, oy: 120, guven: 70 },
-  { ad: "Usta Anlatıcı", simge: "✍️", anlatim: 35, oy: 250, guven: 74 },
-  { ad: "Uzman", simge: "🎯", anlatim: 50, oy: 400, guven: 78 },
-  { ad: "Rehber", simge: "🧭", anlatim: 75, oy: 600, guven: 82 },
-  { ad: "Üstat", simge: "👑", anlatim: 100, oy: 800, guven: 86 },
-  { ad: "Bilge", simge: "🦉", anlatim: 150, oy: 1500, guven: 90 },
+  { ad: "Yardımsever", anlatim: 1, oy: 3, guven: 50 },
+  { ad: "Katkıcı", anlatim: 3, oy: 10, guven: 55 },
+  { ad: "Açıklayıcı", anlatim: 5, oy: 25, guven: 60 },
+  { ad: "Öğretici", anlatim: 10, oy: 50, guven: 65 },
+  { ad: "Güvenilir", anlatim: 20, oy: 120, guven: 70 },
+  { ad: "Usta Anlatıcı", anlatim: 35, oy: 250, guven: 74 },
+  { ad: "Uzman", anlatim: 50, oy: 400, guven: 78 },
+  { ad: "Rehber", anlatim: 75, oy: 600, guven: 82 },
+  { ad: "Üstat", anlatim: 100, oy: 800, guven: 86 },
+  { ad: "Bilge", anlatim: 150, oy: 1500, guven: 90 },
 ];
 const ROZETLER = ROZET_BILGI.map((r) => r.ad);
 
@@ -179,11 +180,11 @@ function RozetlerBolumu({ itibar, kendiProfilim }: { itibar: AnlatimItibari | nu
       </div>
 
       {itibar?.olumsuz_rozet && (
-        <p role="status" className="mt-3 rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-sm text-amber-200">⚑ {itibar.olumsuz_rozet}: son anlatımların düşük değerlendirme alıyor.</p>
+        <p role="status" className="mt-3 rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-sm text-amber-200">{itibar.olumsuz_rozet}: son anlatımların düşük değerlendirme alıyor.</p>
       )}
       {itibar?.askidaki_rozet && (
         <p role="status" className="mt-3 rounded-xl border border-rose-300/30 bg-rose-300/10 px-3 py-2 text-sm leading-5 text-rose-200">
-          ⏸ <strong>{itibar.askidaki_rozet}</strong> rozeti{kendiProfilim ? "n" : ""} son 60 gündeki anlatımlar{kendiProfilim ? "ın" : ""} nedeniyle askıya alındı.
+          <strong>{itibar.askidaki_rozet}</strong> rozeti{kendiProfilim ? "n" : ""} son 60 gündeki anlatımlar{kendiProfilim ? "ın" : ""} nedeniyle askıya alındı.
           {kendiProfilim && " Yeni anlatımların faydalı bulundukça kendiliğinden geri gelir."}
         </p>
       )}
@@ -194,15 +195,7 @@ function RozetlerBolumu({ itibar, kendiProfilim }: { itibar: AnlatimItibari | nu
           const askida = !kazanildi && i < askidakiSeviye;
           return (
             <li key={r.ad} className="flex flex-col items-center text-center" title={kazanildi ? `${r.ad}: kazanıldı` : askida ? `${r.ad}: askıda` : `${r.ad}: ${r.anlatim} anlatım, ${r.oy} değerlendirme, %${r.guven} güven`}>
-              <span
-                aria-hidden="true"
-                className={`relative flex h-12 w-12 items-center justify-center rounded-full text-2xl ${
-                  kazanildi ? "bg-cyan-300/10 ring-2 ring-cyan-300" : askida ? "border-2 border-dashed border-rose-300 bg-rose-300/10 opacity-70 grayscale" : "border-2 border-dashed border-white/15 opacity-35 grayscale"
-                }`}
-              >
-                {r.simge}
-                {!kazanildi && <span className="absolute -bottom-1 -right-1 rounded-full bg-slate-950 text-[11px] leading-none">{askida ? "⏸" : "🔒"}</span>}
-              </span>
+              <RozetGorseli seviye={i + 1} durum={kazanildi ? "kazanildi" : askida ? "askida" : "kilitli"} boyut={52} />
               <span className={`mt-1.5 text-[11px] leading-tight ${kazanildi ? "font-semibold text-slate-100" : "text-slate-400"}`}>{r.ad}</span>
               <span className="sr-only">{kazanildi ? "kazanıldı" : askida ? "askıda" : "henüz kazanılmadı"}</span>
             </li>
@@ -212,7 +205,7 @@ function RozetlerBolumu({ itibar, kendiProfilim }: { itibar: AnlatimItibari | nu
 
       {sonraki && (
         <div className="mt-4 rounded-xl bg-white/5 p-3">
-          <p className="text-sm font-semibold">Sonraki rozet: {sonraki.simge} {sonraki.ad}</p>
+          <p className="flex items-center gap-2 text-sm font-semibold"><RozetGorseli seviye={seviye + 1} durum="kilitli" boyut={28} /> Sonraki rozet: {sonraki.ad}</p>
           <div className="mt-2 grid gap-2 text-xs text-slate-300">
             {[
               ["Anlatım", itibar?.anlatim_sayisi ?? 0, sonraki.anlatim, ""],
