@@ -240,7 +240,7 @@ export default function Menu() {
       </div>}
 
       {girisVar && (
-        <nav aria-label="Ana menü" className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-50 mx-auto max-w-md rounded-full border border-white/10 bg-slate-950/70 shadow-[0_10px_32px_rgba(0,0,0,0.16)] backdrop-blur-2xl backdrop-saturate-150 lg:hidden">
+        <nav aria-label="Ana menü" style={{ left: "max(1rem, env(safe-area-inset-left))", right: "max(1rem, env(safe-area-inset-right))", bottom: "max(0.75rem, env(safe-area-inset-bottom))" }} className="fixed z-50 mx-auto max-w-md rounded-full border border-white/10 bg-slate-950/90 shadow-[0_10px_32px_rgba(0,0,0,0.2)] backdrop-blur-2xl backdrop-saturate-150 lg:hidden">
           <div className="grid grid-cols-6 px-2 py-1.5">
             {[
               { href: "/sorular", label: "Ana sayfa", icon: "home" },

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 import Menu from "@/components/Menu";
+import HesapAskidaKapisi from "@/components/HesapAskidaKapisi";
 
 // latin-ext is needed for Turkish letters (ş, ğ, ı, İ); without it they fall back to another font.
 const plex = IBM_Plex_Sans({
@@ -11,7 +12,8 @@ const plex = IBM_Plex_Sans({
   weight: ["400", "500", "600", "700"],
 });
 
-// Applies the saved theme before the first paint so the page doesn't flash.
+// Static-only bootstrap: this literal reads a fixed localStorage key and never
+// interpolates account or user supplied values.
 const temaBetigi = `try{var t=localStorage.getItem("knowledge-tema");if(t!=="light"&&t!=="dark"&&t!=="system")t="light";if(t==="system")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="light"}`;
 
 export const metadata: Metadata = {
@@ -32,6 +34,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#FFFCF9" },
@@ -51,10 +55,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: temaBetigi }} />
       </head>
       <body className="min-h-full flex flex-col">
-        <Suspense fallback={<div className="h-[53px] border-b border-white/10 bg-slate-950" />}>
-          <Menu />
+        <Suspense fallback={<main className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-100">Hesap durumu kontrol ediliyor…</main>}>
+          <HesapAskidaKapisi>
+            <Menu />
+            {children}
+          </HesapAskidaKapisi>
         </Suspense>
-        {children}
       </body>
     </html>
   );

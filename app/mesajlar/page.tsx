@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import {
   cihazKimliginiOku,
-  cihazKimliginiSakla,
   dmAnahtarParmakIzi,
   dmMesajiniCoz,
   dmMesajiniSifrele,
@@ -87,10 +86,7 @@ export default function Mesajlar() {
 
   useEffect(() => {
     let aktif = true;
-    if (!karsiAnahtar) {
-      setKarsiParmakIzi("");
-      return;
-    }
+    if (!karsiAnahtar) return;
     void dmAnahtarParmakIzi(karsiAnahtar).then((fingerprint) => {
       if (aktif) setKarsiParmakIzi(fingerprint);
     }).catch(() => {
@@ -101,6 +97,7 @@ export default function Mesajlar() {
 
   const secilenKisi = kisiler.find((kisi) => kisi.kullanici_id === secilenId);
   const sohbetBasladi = aktifMesajlar.length > 0;
+  const karsiYaziyorGoster = karsiYaziyor && !!benimId && !!secilenId && sohbetBasladi && engelDurumu === "yok";
 
   useEffect(() => {
     if (!benimId) return;
@@ -131,10 +128,9 @@ export default function Mesajlar() {
   }, [benimId]);
 
   useEffect(() => {
-    if (!benimId || !secilenId || aktifMesajlar.length === 0 || engelDurumu !== "yok") {
+    if (!benimId || !secilenId || !sohbetBasladi || engelDurumu !== "yok") {
       typingKanaliRef.current = null;
       typingKanaliHazirRef.current = false;
-      setKarsiYaziyor(false);
       return;
     }
 
@@ -157,7 +153,6 @@ export default function Mesajlar() {
       if (typingKanaliRef.current === kanal) typingKanaliRef.current = null;
       typingKanaliHazirRef.current = false;
       if (karsiYaziyorZamanlayiciRef.current) clearTimeout(karsiYaziyorZamanlayiciRef.current);
-      setKarsiYaziyor(false);
       void supabase.removeChannel(kanal);
     };
   }, [benimId, secilenId, sohbetBasladi, engelDurumu]);
@@ -382,6 +377,7 @@ export default function Mesajlar() {
     setHata("");
     setTitretmeSonuc("");
     setKarsiYaziyor(false);
+    setKarsiParmakIzi("");
     setSikayetBilgisi("");
     setAktifMesajlar([]);
     setEngelDurumu("yok");
@@ -635,7 +631,7 @@ export default function Mesajlar() {
               <header className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
                 <button onClick={() => { setSecilenId(""); aktifSohbetRef.current = ""; }} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-white/5 md:hidden" aria-label="Sohbet listesine dön">←</button>
                 <Avatar kisi={secilenKisi} />
-                <div className="min-w-0 flex-1"><p className="text-sm font-semibold">@{secilenKisi.takma_ad}</p><p className="text-xs text-slate-500">{karsiYaziyor ? "yazıyor…" : cevrimiciKullanicilar.has(secilenKisi.kullanici_id) ? "Çevrimiçi" : "Çevrimdışı"} · {sifrelemeDurumu === "hazir" && karsiAnahtar ? "Uçtan uca şifreli sohbet" : "Knowledge üyesi"}</p>{karsiParmakIzi && <p className="mt-1 break-all font-mono text-[9px] leading-4 text-slate-500">Anahtar: {karsiParmakIzi}</p>}</div>
+                <div className="min-w-0 flex-1"><p className="text-sm font-semibold">@{secilenKisi.takma_ad}</p><p className="text-xs text-slate-500">{karsiYaziyorGoster ? "yazıyor…" : cevrimiciKullanicilar.has(secilenKisi.kullanici_id) ? "Çevrimiçi" : "Çevrimdışı"} · {sifrelemeDurumu === "hazir" && karsiAnahtar ? "Uçtan uca şifreli sohbet" : "Knowledge üyesi"}</p>{karsiParmakIzi && <p className="mt-1 break-all font-mono text-[9px] leading-4 text-slate-500">Anahtar: {karsiParmakIzi}</p>}</div>
                 {titretmeIzni && <button type="button" onClick={() => void titretmeGonder()} disabled={!cevrimiciKullanicilar.has(secilenKisi.kullanici_id) || titretmeGonderiliyor || engelDurumu !== "yok"} title={cevrimiciKullanicilar.has(secilenKisi.kullanici_id) ? "Karşılıklı izin varsa titreşim gönder" : "Titreşim için kullanıcının çevrimiçi olması gerekir"} className="min-h-10 shrink-0 rounded-full border border-cyan-300 px-2 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-300/10 disabled:cursor-not-allowed disabled:opacity-40 sm:px-3">{titretmeGonderiliyor ? "…" : <><span className="hidden sm:inline">📳 Titret</span><span className="sm:hidden" aria-label="Titret">📳</span></>}</button>}
                 {engelSistemiHazir && <button
                   type="button"
@@ -649,6 +645,7 @@ export default function Mesajlar() {
               {titretmeSonuc && <p role="status" className="border-b border-white/10 px-4 py-2 text-xs text-cyan-300">{titretmeSonuc}</p>}
 
               <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4 sm:p-6">
+                {sifrelemeHatasi && <p role="alert" className="rounded-xl border border-rose-300/20 bg-rose-300/5 p-3 text-xs leading-5 text-rose-200">{sifrelemeHatasi}</p>}
                 {!engelSistemiHazir && <p role="status" className="rounded-xl border border-amber-200/20 bg-amber-200/5 p-3 text-xs leading-5 text-amber-100">Engelleme ve şikâyet özelliklerini açmak için yeni Supabase SQL ayarını çalıştır.</p>}
                 {engelDurumu === "ben_engelledim" && <p role="status" className="m-auto max-w-sm py-12 text-center text-sm leading-6 text-slate-400">Bu kullanıcıyı engelledin. Engeli kaldırana kadar mesajlar gizlenir ve yeni mesaj gönderilemez.</p>}
                 {engelDurumu === "beni_engelledi" && <p role="status" className="m-auto max-w-sm py-12 text-center text-sm leading-6 text-slate-400">Bu kullanıcı mesajlaşmayı engelledi. Yeni mesaj gönderemezsin.</p>}

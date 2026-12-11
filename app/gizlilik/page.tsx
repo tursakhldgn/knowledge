@@ -3,7 +3,7 @@ import Link from "next/link";
 
 // ⚠️ Yayınlamadan önce bu üç bilgiyi kendi bilgilerinle değiştir.
 const VERI_SORUMLUSU = "[Ömer Turşak]";
-const ILETISIM_EPOSTA = "[otursak19@gmail.com]";
+const ILETISIM_EPOSTA = "[otursak19bunu@gmail.com]";
 const SON_GUNCELLEME = "10 Aralık 2026";
 
 export const metadata: Metadata = {

@@ -8,6 +8,7 @@ import { DERSLER, DERS_LISTESI } from "@/lib/dersler";
 import { tumSatirlar } from "@/lib/tum-satirlar";
 import PaylasPaneli from "@/components/PaylasPaneli";
 import RozetGorseli from "@/components/RozetGorseli";
+import SoruFiltreleri from "@/components/SoruFiltreleri";
 
 const ROZET_SIRASI = ["Yardımsever", "Katkıcı", "Açıklayıcı", "Öğretici", "Güvenilir", "Usta Anlatıcı", "Uzman", "Rehber", "Üstat", "Bilge"];
 
@@ -490,67 +491,22 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
           {mesaj}
         </div>
       )}
-      {mode === "discover" && <section className="col-span-full flex min-w-0 flex-col gap-3 rounded-2xl border border-white/10 bg-slate-900/75 p-4 shadow-lg shadow-black/10 sm:p-5">
-  <div className="mb-1">
-    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-cyan-300">Keşfet</p>
-    <h2 className="mt-1 text-lg font-semibold">Sorulara göz at</h2>
-  </div>
-  <input
-    className={kutu}
-    placeholder="Ders, soru veya konu ara"
-    value={arama}
-    onChange={(e) => setArama(e.target.value)}
-    aria-label="Keşfette ara"
-  />
-  <button type="button" onClick={() => setFiltrelerAcik((acik) => !acik)} aria-expanded={filtrelerAcik} className="self-start rounded-xl border border-white/10 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-white/5">
-    Filtrele {filtrelerAcik ? "−" : "+"}
-  </button>
-  {filtrelerAcik && <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-  <select
-    className={kutu}
-    value={filtreDers}
-    onChange={(e) => {
-      setFiltreDers(e.target.value);
-      setFiltreKonu("");
-    }}
-  >
-    <option value="">Tüm dersler</option>
-    {DERS_LISTESI.map((d) => (
-      <option key={d}>{d}</option>
-    ))}
-  </select>
-  {filtreDers && (
-    <select
-      className={kutu}
-      value={filtreKonu}
-      onChange={(e) => setFiltreKonu(e.target.value)}
-    >
-      <option value="">Tüm konular</option>
-      {DERSLER[filtreDers].map((k) => (
-        <option key={k}>{k}</option>
-      ))}
-    </select>
-  )}
-  <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-    <select className={kutu} value={filtreDurum} onChange={(e) => setFiltreDurum(e.target.value)} aria-label="Yanıt durumuna göre filtrele">
-      <option value="hepsi">Tüm sorular</option>
-      <option value="cevapli">Yanıtı olanlar</option>
-      <option value="cevapsiz">Yanıtsız sorular</option>
-    </select>
-    <select className={kutu} value={sirala} onChange={(e) => setSirala(e.target.value)} aria-label="Soruları sırala">
-      <option value="yeni">En yeni</option>
-      <option value="oy">En çok faydalı oy</option>
-      <option value="anlatim">En çok anlatım</option>
-    </select>
-  </div>
-  <select className={kutu} value={filtreZaman} onChange={(e) => setFiltreZaman(e.target.value)} aria-label="Yayın zamanına göre filtrele">
-    <option value="">Her zaman</option>
-    <option value="gun">Son 24 saat</option>
-    <option value="hafta">Son 7 gün</option>
-    <option value="ay">Son 30 gün</option>
-  </select>
-  </div>}
-</section>}
+      {mode === "discover" && <SoruFiltreleri
+        arama={arama}
+        setArama={setArama}
+        filtrelerAcik={filtrelerAcik}
+        setFiltrelerAcik={setFiltrelerAcik}
+        filtreDers={filtreDers}
+        setFiltreDers={setFiltreDers}
+        filtreKonu={filtreKonu}
+        setFiltreKonu={setFiltreKonu}
+        filtreDurum={filtreDurum}
+        setFiltreDurum={setFiltreDurum}
+        sirala={sirala}
+        setSirala={setSirala}
+        filtreZaman={filtreZaman}
+        setFiltreZaman={setFiltreZaman}
+      />}
 
 
       {mode !== "create" && <section className="flex min-w-0 flex-col gap-4 xl:col-start-1">

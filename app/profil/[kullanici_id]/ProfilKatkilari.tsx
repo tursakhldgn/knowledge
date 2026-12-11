@@ -105,7 +105,7 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
   const tarihYaz = (tarih: string) => new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium" }).format(new Date(tarih));
   const benimProfilim = benimId === kullaniciId;
 
-  return <main data-app-theme="light" className="mx-auto min-h-dvh w-full max-w-2xl px-4 pt-4 pb-28 text-slate-100 sm:px-6">
+  return <main data-app-theme="light" className="mx-auto min-h-dvh min-w-0 w-full max-w-2xl overflow-x-clip px-4 pt-4 pb-28 text-slate-100 sm:px-6">
     {yukleniyor ? <p className="py-16 text-center text-slate-400">Profil yükleniyor…</p> : hata && !profil ? <p role="alert" className="rounded-2xl border border-rose-300/20 bg-rose-300/10 p-5 text-rose-200">{hata}</p> : profil && <>
       <header className="flex items-center gap-5 py-5 sm:gap-10">
         <span className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-blue-500 bg-slate-800 text-3xl font-bold text-white sm:h-32 sm:w-32">
@@ -122,7 +122,7 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
       </header>
 
       <section className="pb-5">
-        {profil.biyografi && <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-300">{profil.biyografi}</p>}
+        {profil.biyografi && <p className="mt-1 break-words whitespace-pre-wrap text-sm leading-6 text-slate-300">{profil.biyografi}</p>}
         <p className="mt-2 text-xs text-slate-500">{soruToplami} soru · Topluluğa katkıları</p>
       </section>
       <div className="grid grid-cols-2 gap-2 pb-5">
@@ -141,13 +141,13 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
         <button role="tab" aria-selected={aktifSekme === "rozetler"} onClick={() => sekmeyeGit("rozetler")} className={`min-h-12 border-b-2 text-sm font-semibold ${aktifSekme === "rozetler" ? "border-blue-400 text-blue-300" : "border-transparent text-slate-500"}`}>Rozetler</button>
       </div>
       <div ref={icerikRef} onScroll={(e) => { const el = e.currentTarget; setAktifSekme(SEKMELER[Math.min(SEKMELER.length - 1, Math.max(0, Math.round(el.scrollLeft / el.clientWidth)))]); }} className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <section role="tabpanel" className="w-full shrink-0 snap-center divide-y divide-white/10">
-          {anlatimlar.length ? anlatimlar.map((anlatim) => <Link key={anlatim.id} href={`/sorular?anlatim=${anlatim.id}#anlatim-${anlatim.id}`} className="block py-4 hover:bg-white/[0.03]"><p className="text-xs text-slate-500">{tarihYaz(anlatim.olusturma_tarihi)}</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-200">{anlatim.icerik}</p></Link>) : <p className="py-10 text-center text-sm text-slate-500">Henüz anlatım paylaşılmamış.</p>}
+        <section role="tabpanel" className="min-w-0 w-full shrink-0 snap-center divide-y divide-white/10">
+          {anlatimlar.length ? anlatimlar.map((anlatim) => <Link key={anlatim.id} href={`/sorular?anlatim=${anlatim.id}#anlatim-${anlatim.id}`} className="block min-w-0 py-4 hover:bg-white/[0.03]"><p className="text-xs text-slate-500">{tarihYaz(anlatim.olusturma_tarihi)}</p><p className="mt-2 break-words whitespace-pre-wrap text-sm leading-6 text-slate-200">{anlatim.icerik}</p></Link>) : <p className="py-10 text-center text-sm text-slate-500">Henüz anlatım paylaşılmamış.</p>}
         </section>
-        <section role="tabpanel" className="w-full shrink-0 snap-center divide-y divide-white/10">
-          {sorular.length ? sorular.map((soru) => <Link key={soru.id} href={`/sorular?soru=${soru.id}#soru-${soru.id}`} className="block py-4 hover:bg-white/[0.03]"><p className="text-xs text-blue-300">{soru.ders} · {soru.konu} · {tarihYaz(soru.olusturma_tarihi)}</p><h2 className="mt-2 font-semibold">{soru.baslik}</h2>{soru.aciklama && <p className="mt-2 line-clamp-3 whitespace-pre-wrap text-sm leading-6 text-slate-400">{soru.aciklama}</p>}</Link>) : <p className="py-10 text-center text-sm text-slate-500">Henüz soru paylaşılmamış.</p>}
+        <section role="tabpanel" className="min-w-0 w-full shrink-0 snap-center divide-y divide-white/10">
+          {sorular.length ? sorular.map((soru) => <Link key={soru.id} href={`/sorular?soru=${soru.id}#soru-${soru.id}`} className="block min-w-0 py-4 hover:bg-white/[0.03]"><p className="break-words text-xs text-blue-300">{soru.ders} · {soru.konu} · {tarihYaz(soru.olusturma_tarihi)}</p><h2 className="mt-2 break-words font-semibold">{soru.baslik}</h2>{soru.aciklama && <p className="mt-2 line-clamp-3 break-words whitespace-pre-wrap text-sm leading-6 text-slate-400">{soru.aciklama}</p>}</Link>) : <p className="py-10 text-center text-sm text-slate-500">Henüz soru paylaşılmamış.</p>}
         </section>
-        <section role="tabpanel" aria-label="Rozetler" className="w-full shrink-0 snap-center">
+        <section role="tabpanel" aria-label="Rozetler" className="min-w-0 w-full shrink-0 snap-center">
           <RozetlerBolumu itibar={itibar} kendiProfilim={benimProfilim} />
         </section>
       </div>
