@@ -11,24 +11,10 @@ import {
   MESSAGE_PREFIX,
 } from "@/lib/dm-encryption";
 import type { DmIdentity } from "@/lib/dm-encryption";
-
-type Kisi = {
-  kullanici_id: string;
-  takma_ad: string;
-  avatar_url: string | null;
-};
-
-type Mesaj = {
-  id: string;
-  gonderen_id: string;
-  alici_id: string;
-  icerik: string;
-  olusturma_tarihi: string;
-  okundu_at: string | null;
-  sifreli?: boolean;
-};
-
-type EngelDurumu = "yok" | "ben_engelledim" | "beni_engelledi";
+import SohbetListesi from "@/components/mesajlar/SohbetListesi";
+import SohbetPenceresi from "@/components/mesajlar/SohbetPenceresi";
+import SikayetPenceresi from "@/components/mesajlar/SikayetPenceresi";
+import type { EngelDurumu, Kisi, Mesaj } from "@/components/mesajlar/tipler";
 
 async function mesajlariCoz(mesajlar: Mesaj[], benimId: string, karsiId: string, kimlik: DmIdentity | null, karsiAnahtar: string) {
   return Promise.all(mesajlar.map(async (mesaj) => {
@@ -569,9 +555,6 @@ export default function Mesajlar() {
     setSikayetAciklama("");
   }
 
-  const zamanYaz = (tarih: string) =>
-    new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" }).format(new Date(tarih));
-
   return (
     <main data-app-theme="light" className="mx-auto flex min-h-[calc(100dvh-64px)] w-full max-w-screen-2xl flex-col px-3 pt-4 pb-28 text-slate-100 sm:px-6 sm:pt-7 xl:px-8">
       <header className="mb-5 border-b border-white/10 pb-4">
@@ -582,114 +565,15 @@ export default function Mesajlar() {
 
 
       <section className="grid min-h-[65dvh] flex-1 overflow-hidden border-y border-white/10 bg-transparent lg:h-[calc(100dvh-15rem)] lg:min-h-[28rem] lg:grid-cols-[20rem_minmax(0,1fr)]">
-        <aside className={`flex min-h-0 flex-col border-b border-white/10 lg:border-r lg:border-b-0 ${secilenKisi ? "hidden lg:flex" : ""}`}>
-          <div className="border-b border-white/10 px-3 py-4">
-            <h2 className="font-semibold">Sohbetler</h2>
-            <label className="mt-3 block">
-              <span className="sr-only">Kullanıcı adıyla sohbet ara</span>
-              <input
-                value={arama}
-                onChange={(e) => setArama(e.target.value)}
-                placeholder="Kullanıcı adı ara…"
-                className="w-full rounded-full border border-white/10 bg-slate-900 px-4 py-2.5 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-cyan-400"
-              />
-            </label>
-          </div>
-
-          <div className="max-h-[26rem] flex-1 overflow-y-auto lg:max-h-none">
-            {hata && !secilenKisi && <p role="alert" className="m-2 rounded-xl bg-rose-300/10 p-3 text-xs text-rose-200">{hata}</p>}
-            {arama.trim() ? (
-              aramaSonuclari.length ? aramaSonuclari.map((kisi) => (
-                <button key={kisi.kullanici_id} onClick={() => void sohbetAc(kisi)} className="flex w-full items-center gap-3 border-b border-white/10 px-3 py-3 text-left transition hover:bg-white/5">
-                  <Avatar kisi={kisi} />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">@{kisi.takma_ad}</span>
-                  {cevrimiciKullanicilar.has(kisi.kullanici_id) && <span className="flex items-center gap-1.5 text-xs text-emerald-300"><span className="h-2 w-2 rounded-full bg-emerald-500" />Çevrimiçi</span>}
-                </button>
-              )) : <p className="px-3 py-5 text-sm text-slate-500">Bu kullanıcı adı bulunamadı.</p>
-            ) : sonSohbetler.length ? sonSohbetler.map(({ kisi, mesaj }) => (
-              <button key={kisi.kullanici_id} onClick={() => void sohbetAc(kisi)} className={`flex w-full items-center gap-3 border-b border-white/10 px-3 py-3 text-left transition ${secilenId === kisi.kullanici_id ? "bg-cyan-300/10" : "hover:bg-white/5"}`}>
-                <Avatar kisi={kisi} />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2 truncate text-sm font-semibold">{cevrimiciKullanicilar.has(kisi.kullanici_id) && <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />}@{kisi.takma_ad}</span>
-                  <span className="mt-1 block truncate text-xs text-slate-500">{mesaj.sifreli ? "🔒 Şifreli mesaj" : mesaj.icerik}</span>
-                </span>
-                <span className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="text-[10px] text-slate-500">{zamanYaz(mesaj.olusturma_tarihi)}</span>
-                  {tumMesajlar.some((item) => item.gonderen_id === kisi.kullanici_id && item.alici_id === benimId && !item.okundu_at) && <span className="h-2 w-2 rounded-full bg-cyan-300" aria-label="Okunmamış mesaj" />}
-                </span>
-              </button>
-            )) : (
-              <p className="px-3 py-5 text-sm leading-6 text-slate-500">Henüz sohbetin yok. Kullanıcı adını arayıp yeni sohbet başlat.</p>
-            )}
-            {yukleniyor && <p className="px-3 py-5 text-sm text-slate-500">Yükleniyor…</p>}
-          </div>
-        </aside>
+        <SohbetListesi {...{ arama, setArama, hata, secilenKisi, aramaSonuclari, sonSohbetler, tumMesajlar, benimId, cevrimiciKullanicilar, yukleniyor, sohbetAc, secilenId }} />
 
         <div className={`min-h-[60dvh] min-w-0 flex-col lg:min-h-0 ${secilenKisi ? "flex" : "hidden lg:flex"}`}>
           {secilenKisi ? (
-            <>
-              <header className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
-                <button onClick={() => { setSecilenId(""); aktifSohbetRef.current = ""; }} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-white/5 md:hidden" aria-label="Sohbet listesine dön">←</button>
-                <Avatar kisi={secilenKisi} />
-                <div className="min-w-0 flex-1"><p className="text-sm font-semibold">@{secilenKisi.takma_ad}</p><p className="text-xs text-slate-500">{karsiYaziyorGoster ? "yazıyor…" : cevrimiciKullanicilar.has(secilenKisi.kullanici_id) ? "Çevrimiçi" : "Çevrimdışı"} · {sifrelemeDurumu === "hazir" && karsiAnahtar ? "Uçtan uca şifreli sohbet" : "Knowledge üyesi"}</p>{karsiParmakIzi && <p className="mt-1 break-all font-mono text-[9px] leading-4 text-slate-500">Anahtar: {karsiParmakIzi}</p>}</div>
-                {titretmeIzni && <button type="button" onClick={() => void titretmeGonder()} disabled={!cevrimiciKullanicilar.has(secilenKisi.kullanici_id) || titretmeGonderiliyor || engelDurumu !== "yok"} title={cevrimiciKullanicilar.has(secilenKisi.kullanici_id) ? "Karşılıklı izin varsa titreşim gönder" : "Titreşim için kullanıcının çevrimiçi olması gerekir"} className="min-h-10 shrink-0 rounded-full border border-cyan-300 px-2 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-300/10 disabled:cursor-not-allowed disabled:opacity-40 sm:px-3">{titretmeGonderiliyor ? "…" : <><span className="hidden sm:inline">📳 Titret</span><span className="sm:hidden" aria-label="Titret">📳</span></>}</button>}
-                {engelSistemiHazir && <button
-                  type="button"
-                  onClick={() => void kullaniciyiEngelleVeyaAc()}
-                  disabled={engelGuncelleniyor}
-                  className="ml-auto min-h-10 rounded-full border border-rose-300/30 px-3 text-xs font-semibold text-rose-300 transition hover:bg-rose-300/10 disabled:opacity-50"
-                >
-                  {engelGuncelleniyor ? "…" : engelDurumu === "ben_engelledim" ? "Engeli kaldır" : "Kullanıcıyı engelle"}
-                </button>}
-              </header>
-              {titretmeSonuc && <p role="status" className="border-b border-white/10 px-4 py-2 text-xs text-cyan-300">{titretmeSonuc}</p>}
-
-              <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4 sm:p-6">
-                {sifrelemeHatasi && <p role="alert" className="rounded-xl border border-rose-300/20 bg-rose-300/5 p-3 text-xs leading-5 text-rose-200">{sifrelemeHatasi}</p>}
-                {!engelSistemiHazir && <p role="status" className="rounded-xl border border-amber-200/20 bg-amber-200/5 p-3 text-xs leading-5 text-amber-100">Engelleme ve şikâyet özelliklerini açmak için yeni Supabase SQL ayarını çalıştır.</p>}
-                {engelDurumu === "ben_engelledim" && <p role="status" className="m-auto max-w-sm py-12 text-center text-sm leading-6 text-slate-400">Bu kullanıcıyı engelledin. Engeli kaldırana kadar mesajlar gizlenir ve yeni mesaj gönderilemez.</p>}
-                {engelDurumu === "beni_engelledi" && <p role="status" className="m-auto max-w-sm py-12 text-center text-sm leading-6 text-slate-400">Bu kullanıcı mesajlaşmayı engelledi. Yeni mesaj gönderemezsin.</p>}
-                {aktifMesajlar.length ? aktifMesajlar.map((mesaj) => {
-                  const benimMesajim = mesaj.gonderen_id === benimId;
-                  return (
-                    <div key={mesaj.id} className={`flex ${benimMesajim ? "justify-end" : "justify-start"}`}>
-                      <article className={`max-w-[85%] rounded-2xl px-4 py-3 sm:max-w-[72%] ${benimMesajim ? "rounded-br-md bg-blue-600 text-on-accent" : "rounded-bl-md bg-slate-800 text-slate-100"}`}>
-                        <p className="whitespace-pre-wrap break-words text-sm leading-6">{mesaj.icerik}</p>
-                        <p className={`mt-1 flex items-center justify-end gap-2 text-[10px] ${benimMesajim ? "text-slate-100" : "text-slate-500"}`}>
-                          {zamanYaz(mesaj.olusturma_tarihi)}
-                          {mesaj.sifreli && <span>· Şifreli</span>}
-                          {mesaj.sifreli === false && <span>· Eski, şifrelenmemiş mesaj</span>}
-                          {benimMesajim && <span>{mesaj.okundu_at ? "· Görüldü" : "· Gönderildi"}</span>}
-                          {!benimMesajim && engelSistemiHazir && <button type="button" onClick={() => { setSikayetMesajiId(mesaj.id); setSikayetNedeni("spam"); setSikayetAciklama(""); setSikayetBilgisi(""); }} className="ml-2 underline decoration-rose-300/50 underline-offset-2 hover:text-rose-300">Şikâyet et</button>}
-                        </p>
-                      </article>
-                    </div>
-                  );
-                }) : engelDurumu === "yok" ? (
-                  <div className="m-auto max-w-xs py-12 text-center">
-                    <p className="font-medium text-slate-300">Sohbeti başlat</p>
-                    <p className="mt-2 text-sm leading-6 text-slate-500">İlk mesajını yazıp @{secilenKisi.takma_ad} ile konuşmaya başlayabilirsin.</p>
-                  </div>
-                ) : null}
-                <div ref={mesajSonu} />
-              </div>
-
-              {engelDurumu !== "yok" ? (
-                <div className="border-t border-white/10 px-4 py-4 text-center text-sm text-slate-500">Mesajlaşma şu anda kapalı.</div>
-              ) : sifrelemeDurumu === "hazir" && karsiAnahtar ? (
-                <form onSubmit={mesajGonder} className="border-t border-white/10 p-3 sm:p-4">
-                  {hata && <p role="alert" className="mb-2 text-xs text-rose-200">{hata}</p>}
-                  <div className="flex items-end gap-2">
-                    <textarea value={taslak} onChange={(e) => taslakDegisti(e.target.value)} maxLength={2000} rows={1} placeholder="Mesaj yaz…" className="max-h-32 min-h-11 flex-1 resize-y rounded-full border border-white/15 bg-slate-900 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-cyan-400" />
-                    <button type="submit" disabled={!taslak.trim() || gonderiliyor || engelGuncelleniyor} className="rounded-full bg-blue-600 px-5 py-3 text-sm font-semibold text-on-accent transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50">{gonderiliyor ? "…" : "Gönder"}</button>
-                  </div>
-                </form>
-              ) : (
-                <div className="border-t border-white/10 px-4 py-4 text-center text-sm text-slate-500">
-                  {sifrelemeDurumu !== "hazir" ? "Şifreleme anahtarını kurup açmadan mesaj gönderemezsin." : "Bu kullanıcı henüz şifreli mesajlaşmayı etkinleştirmemiş."}
-                </div>
-              )}
-            </>
+            <SohbetPenceresi
+              listeyeDon={() => { setSecilenId(""); aktifSohbetRef.current = ""; }}
+              sikayetAc={(mesajId) => { setSikayetMesajiId(mesajId); setSikayetNedeni("spam"); setSikayetAciklama(""); setSikayetBilgisi(""); }}
+              {...{ secilenKisi, karsiYaziyorGoster, cevrimiciKullanicilar, sifrelemeDurumu, karsiAnahtar, karsiParmakIzi, titretmeIzni, titretmeGonder, titretmeGonderiliyor, titretmeSonuc, engelDurumu, engelSistemiHazir, kullaniciyiEngelleVeyaAc, engelGuncelleniyor, sifrelemeHatasi, aktifMesajlar, benimId, mesajSonu, mesajGonder, hata, taslak, taslakDegisti, gonderiliyor }}
+            />
           ) : (
             <div className="m-auto max-w-sm px-6 py-16 text-center">
               <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-300/10 text-cyan-200" aria-hidden="true">✉</span>
@@ -700,50 +584,7 @@ export default function Mesajlar() {
         </div>
       </section>
 
-      {sikayetMesajiId && secilenKisi && (
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/75 p-4"
-          onMouseDown={(e) => { if (e.target === e.currentTarget) setSikayetMesajiId(""); }}
-        >
-          <section role="dialog" aria-modal="true" aria-labelledby="dm-sikayet-baslik" className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl sm:p-6">
-            <h2 id="dm-sikayet-baslik" className="text-xl font-semibold text-white">Mesajı şikâyet et</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-400">@{secilenKisi.takma_ad} tarafından gönderilen mesajı neden bildirdiğini seç. Şikâyet edince seçtiğin mesajın içeriği inceleme için moderasyon ekibiyle paylaşılır.</p>
-            <form onSubmit={dmSikayetGonder} className="mt-5 space-y-4">
-              <label className="block text-sm font-medium text-slate-200">
-                Şikâyet nedeni
-                <select value={sikayetNedeni} onChange={(e) => setSikayetNedeni(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-3 text-sm text-white outline-none focus:border-cyan-400">
-                  <option value="spam">Spam veya istenmeyen içerik</option>
-                  <option value="taciz">Taciz veya zorbalık</option>
-                  <option value="tehdit">Tehdit</option>
-                  <option value="uygunsuz">Uygunsuz içerik</option>
-                  <option value="diger">Diğer</option>
-                </select>
-              </label>
-              <label className="block text-sm font-medium text-slate-200">
-                Açıklama <span className="font-normal text-slate-500">(isteğe bağlı)</span>
-                <textarea value={sikayetAciklama} onChange={(e) => setSikayetAciklama(e.target.value)} maxLength={500} rows={3} className="mt-2 w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-cyan-400" placeholder="Kısaca açıklayabilirsin…" />
-              </label>
-              {sikayetBilgisi && <p role="status" className="text-sm text-cyan-200">{sikayetBilgisi}</p>}
-              <div className="flex justify-end gap-2 pt-1">
-                {sikayetBilgisi === "Şikâyetin moderasyon için iletildi." ? (
-                  <button type="button" onClick={() => setSikayetMesajiId("")} className="min-h-10 rounded-full bg-blue-600 px-4 text-sm font-semibold text-on-accent hover:bg-cyan-600">Kapat</button>
-                ) : <>
-                  <button type="button" onClick={() => setSikayetMesajiId("")} className="min-h-10 rounded-full px-4 text-sm text-slate-300 hover:bg-white/5">Vazgeç</button>
-                  <button type="submit" disabled={sikayetGonderiliyor} className="min-h-10 rounded-full bg-rose-600 px-4 text-sm font-semibold text-on-accent hover:bg-rose-500 disabled:opacity-50">{sikayetGonderiliyor ? "Gönderiliyor…" : "Şikâyeti gönder"}</button>
-                </>}
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
+      {sikayetMesajiId && secilenKisi && <SikayetPenceresi kapat={() => setSikayetMesajiId("")} {...{ secilenKisi, dmSikayetGonder, sikayetNedeni, setSikayetNedeni, sikayetAciklama, setSikayetAciklama, sikayetBilgisi, sikayetGonderiliyor }} />}
     </main>
-  );
-}
-
-function Avatar({ kisi }: { kisi: Kisi }) {
-  return (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-slate-800 text-sm font-semibold text-cyan-100">
-      {kisi.avatar_url ? <img src={kisi.avatar_url} alt="" className="h-full w-full object-cover" /> : kisi.takma_ad[0]?.toUpperCase() ?? "?"}
-    </span>
   );
 }

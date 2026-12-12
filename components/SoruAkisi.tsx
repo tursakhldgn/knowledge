@@ -7,49 +7,17 @@ import { supabase } from "@/lib/supabase";
 import { DERSLER, DERS_LISTESI } from "@/lib/dersler";
 import { tumSatirlar } from "@/lib/tum-satirlar";
 import { parcala } from "@/lib/parcala";
+import Yazar from "@/components/soru/Yazar";
+import AnlatimKisitiUyarisi from "@/components/soru/AnlatimKisitiUyarisi";
+import SikayetPenceresi from "@/components/soru/SikayetPenceresi";
+import SoruSorFormu from "@/components/soru/SoruSorFormu";
+import { KUTU, type Soru, type Anlatim, type Oy, type AnlatimItibari, type Kisit, type Profil, type SikayetHedef } from "@/components/soru/tipler";
 import PaylasPaneli from "@/components/PaylasPaneli";
-import RozetGorseli from "@/components/RozetGorseli";
 import SoruFiltreleri from "@/components/SoruFiltreleri";
 
-const ROZET_SIRASI = ["Yardımsever", "Katkıcı", "Açıklayıcı", "Öğretici", "Güvenilir", "Usta Anlatıcı", "Uzman", "Rehber", "Üstat", "Bilge"];
 
-type Soru = {
-  id: string;
-  ders: string;
-  konu: string;
-  baslik: string;
-  aciklama: string | null;
-  olusturma_tarihi: string;
-  kullanici_id: string;
-};
-
-type Anlatim = {
-  id: string;
-  soru_id: string;
-  kullanici_id: string;
-  icerik: string;
-  olusturma_tarihi: string;
-};
-
-type Oy = {
-  anlatim_id: string;
-  kullanici_id: string;
-  oy_turu: "faydali" | "yetersiz" | "yanlis";
-};
-
+const ILK_SEBEP = "Yanlış veya yanıltıcı bilgi";
 const SAYFA_BOYUTU = 20;
-
-type AnlatimItibari = { kullanici_id: string; rozet: string | null; olumsuz_rozet: string | null };
-type Kisit = { seviye: number; bitis: string; neden: string; itiraz_bekliyor: boolean };
-
-type Profil = {
-  kullanici_id: string;
-  takma_ad: string | null;
-  avatar_url: string | null;
-};
-
-type SikayetHedef = { tur: "soru" | "anlatim"; id: string };
-const SIKAYET_SEBEPLERI = ["Yanlış veya yanıltıcı bilgi", "Hakaret ya da taciz", "Spam veya reklam", "Kişisel bilgi paylaşımı", "Diğer"];
 
 export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" | "create" }) {
   const router = useRouter();
@@ -91,7 +59,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   const [islemde, setIslemde] = useState<Record<string, boolean>>({});
   const islemdeRef = useRef<Set<string>>(new Set());
   const [sikayetHedef, setSikayetHedef] = useState<SikayetHedef | null>(null);
-  const [sikayetSebebi, setSikayetSebebi] = useState(SIKAYET_SEBEPLERI[0]);
+  const [sikayetSebebi, setSikayetSebebi] = useState(ILK_SEBEP);
   const [sikayetAciklamasi, setSikayetAciklamasi] = useState("");
   const [sayfa, setSayfa] = useState({ anahtar: "", adet: SAYFA_BOYUTU });
   const [dahaVar, setDahaVar] = useState(false);
@@ -437,7 +405,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
 
   function sikayetEt(tur: "soru" | "anlatim", id: string) {
     setSikayetHedef({ tur, id });
-    setSikayetSebebi(SIKAYET_SEBEPLERI[0]);
+    setSikayetSebebi(ILK_SEBEP);
     setSikayetAciklamasi("");
   }
 
@@ -468,24 +436,6 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
     return oylar.find((o) => o.anlatim_id === anlatimId && o.kullanici_id === benimId)?.oy_turu ?? null;
   }
 
-  function Yazar({ p }: { p?: Profil }) {
-  const icerik = (
-    <span className="flex items-center gap-2.5 text-sm font-semibold text-slate-100">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white text-sm font-bold text-slate-950 ring-2 ring-cyan-300 ring-offset-2 ring-offset-slate-950">
-        {p?.avatar_url ? (
-          <img src={p.avatar_url} alt="" className="h-full w-full object-cover" />
-        ) : (
-          (p?.takma_ad?.[0] ?? "?").toLocaleUpperCase("tr-TR")
-        )}
-      </span>
-      {p?.takma_ad ?? "isimsiz"}
-      {p?.kullanici_id && itibarlar[p.kullanici_id]?.rozet && <span title="Topluluk değerlendirmeleri ve güven eşiğine göre" className="inline-flex items-center gap-1 rounded-full border border-cyan-300/30 bg-cyan-300/10 py-0.5 pl-0.5 pr-2 text-[11px] font-semibold text-cyan-200"><RozetGorseli seviye={ROZET_SIRASI.indexOf(itibarlar[p.kullanici_id].rozet ?? "") + 1} boyut={18} />{itibarlar[p.kullanici_id].rozet}</span>}
-      {p?.kullanici_id && itibarlar[p.kullanici_id]?.olumsuz_rozet && <span title="Henüz az sayıda değerlendirme, temkinli ol" className="rounded-full border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[11px] text-amber-200">⚑ {itibarlar[p.kullanici_id].olumsuz_rozet}</span>}
-    </span>
-  );
-  return p?.kullanici_id ? <Link href={`/profil/${p.kullanici_id}`} className="w-fit rounded-md outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-cyan-300">{icerik}</Link> : icerik;
-}
-
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const anlatimId = params.get("anlatim");
@@ -498,20 +448,11 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
     return () => clearTimeout(zamanlayici);
   }, [anlatimlar, sorular]);
 
-  const kutu =
-    "w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20";
+  const kutu = KUTU;
 
   return (
     <main data-app-theme="light" className={`mx-auto grid min-h-dvh w-full grid-cols-1 content-start gap-5 px-4 pt-6 pb-28 text-slate-100 sm:px-6 sm:pt-8 xl:px-8 xl:pt-10 ${mode === "create" ? "max-w-3xl" : "max-w-xl"}`}>
-      {anlatimKisiti && <section role="status" className="col-span-full rounded-2xl border border-amber-300/30 bg-amber-300/10 p-4 text-sm text-amber-100">
-        <h2 className="font-semibold">Geçici anlatım kısıtı · Seviye {anlatimKisiti.seviye}/3</h2>
-        <p className="mt-1">{anlatimKisiti.neden} Kısıt {new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(anlatimKisiti.bitis))} tarihinde sona erecek.</p>
-        {anlatimKisiti.itiraz_bekliyor ? <p className="mt-2">İtirazın inceleme bekliyor.</p> : <div className="mt-3 grid gap-2">
-          <label htmlFor="anlatim-itiraz" className="font-medium">Karara itiraz et</label>
-          <textarea id="anlatim-itiraz" maxLength={2000} value={itirazTaslagi} onChange={(e) => setItirazTaslagi(e.target.value)} className="w-full rounded-xl border border-amber-200/20 bg-slate-950/60 px-3 py-2 text-slate-100" rows={3} placeholder="Neden yeniden incelenmesini istediğini açıkla (en az 10 karakter)" />
-          <button type="button" onClick={() => void itirazEt()} className="min-h-10 justify-self-start rounded-lg bg-amber-200 px-4 font-semibold text-slate-950">İtirazı gönder</button>
-        </div>}
-      </section>}
+      {anlatimKisiti && <AnlatimKisitiUyarisi {...{ anlatimKisiti, itirazTaslagi, setItirazTaslagi, itirazEt }} />}
       {mode === "home" && <header className="col-span-full flex items-center justify-between border-b border-white/10 pb-4">
         <div><h1 className="text-xl font-bold text-slate-100">Akış</h1><p className="mt-0.5 text-sm text-slate-400">Topluluğun paylaştığı sorular</p></div>
         <Link href="/soru-ekle" aria-label="Soru paylaş" className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-blue-600 text-2xl font-medium text-on-accent transition hover:bg-blue-500">+</Link>
@@ -582,7 +523,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
               className="border-b border-white/10 pb-6 sm:rounded-2xl sm:border sm:bg-slate-900 sm:p-5"
             >
               <div className="flex items-center justify-between gap-3">
-                <Yazar p={profiller[s.kullanici_id]} />
+                <Yazar p={profiller[s.kullanici_id]} itibarlar={itibarlar} />
               </div>
               <p className="mt-2 text-xs font-semibold text-cyan-300">
                 {s.ders} / {s.konu}
@@ -656,7 +597,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
                       id={`anlatim-${a.id}`}
                       className="rounded-xl border border-white/5 bg-slate-950/70 p-4 text-sm"
                     >
-                      <Yazar p={profiller[a.kullanici_id]} />
+                      <Yazar p={profiller[a.kullanici_id]} itibarlar={itibarlar} />
                       {duzenlenenAnlatimId === a.id ? (
                         <div className="mt-3 flex flex-col gap-3">
                           <textarea className={kutu} rows={4} maxLength={5000} value={anlatimTaslak} onChange={(e) => setAnlatimTaslak(e.target.value)} aria-label="Anlatım içeriği" />
@@ -742,81 +683,8 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
        )}
       </section>}
 
-      {mode === "create" && <section id="soru-paylas" className="flex min-w-0 flex-col gap-3 px-1 py-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-cyan-300">Topluluğa katkıda bulun</p>
-          <h2 className="mt-1 text-xl font-semibold">Neyi anlamadın?</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-400">Sorunu paylaş, birlikte bir yanıt bulalım.</p>
-        </div>
-        <select
-  className={kutu}
-  value={ders}
-  onChange={(e) => {
-    setDers(e.target.value);
-    setKonu(DERSLER[e.target.value][0]);
-  }}
->
-  {DERS_LISTESI.map((d) => (
-    <option key={d}>{d}</option>
-  ))}
-</select>
-<select
-  className={kutu}
-  value={konu}
-  onChange={(e) => setKonu(e.target.value)}
->
-  {DERSLER[ders].map((k) => (
-    <option key={k}>{k}</option>
-  ))}
-</select>
-
-        <input
-          className={kutu}
-          placeholder="Kısaca neyi anlamadın? (en az 5 karakter)"
-          value={baslik}
-          onChange={(e) => setBaslik(e.target.value)}
-        />
-        <textarea
-          className={kutu}
-          rows={3}
-          placeholder="Detay (isteğe bağlı)"
-          value={aciklama}
-          onChange={(e) => setAciklama(e.target.value)}
-        />
-        <button
-          onClick={soruEkle}
-          disabled={!!islemde["soru-ekle"]}
-          className="rounded-xl bg-cyan-300 px-4 py-3 font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:opacity-50"
-        >
-          {islemde["soru-ekle"] ? "Paylaşılıyor…" : "Soruyu paylaş"}
-        </button>
-        {mesaj && (
-          <p role={mesajTuru === "hata" ? "alert" : "status"} className={mesajTuru === "hata" ? "text-red-400" : "text-emerald-400"}>
-            {mesaj}
-          </p>
-        )}
-        <p className="text-sm text-slate-400">
-          Telefon numarası, Instagram adı gibi kişisel bilgi paylaşma.
-        </p>
-      </section>}
-      {sikayetHedef && <div role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setSikayetHedef(null); }} className="fixed inset-0 z-[90] flex items-end justify-center bg-black/70 p-3 sm:items-center sm:p-5">
-        <section role="dialog" aria-modal="true" aria-labelledby="sikayet-baslik" className="w-full max-w-lg rounded-3xl border border-white/10 bg-slate-900 p-5 text-slate-100 shadow-2xl sm:p-7">
-          <h2 id="sikayet-baslik" className="text-xl font-bold">{sikayetHedef.tur === "soru" ? "Soruyu bildir" : "Anlatımı bildir"}</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-400">Bildirim yalnızca yönetici incelemesinde kullanılır. İçerik otomatik olarak kaldırılmaz.</p>
-          <form className="mt-5 grid gap-4" onSubmit={(e) => void sikayetGonder(e)}>
-            <label className="grid gap-2 text-sm font-semibold">Bildirim nedeni
-              <select value={sikayetSebebi} onChange={(e) => setSikayetSebebi(e.target.value)} className={kutu}>{SIKAYET_SEBEPLERI.map((sebep) => <option key={sebep}>{sebep}</option>)}</select>
-            </label>
-            <label className="grid gap-2 text-sm font-semibold">Açıklama (isteğe bağlı)
-              <textarea value={sikayetAciklamasi} onChange={(e) => setSikayetAciklamasi(e.target.value)} rows={3} maxLength={500} placeholder="Yöneticiye yardımcı olacak kısa bilgi" className={kutu} />
-            </label>
-            <div className="flex flex-wrap justify-end gap-3">
-              <button type="button" onClick={() => setSikayetHedef(null)} className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-semibold text-slate-300">Vazgeç</button>
-              <button type="submit" disabled={!!islemde[`sikayet-${sikayetHedef.id}`]} className="min-h-11 rounded-xl bg-rose-500 px-4 text-sm font-bold text-white disabled:opacity-50">{islemde[`sikayet-${sikayetHedef.id}`] ? "Gönderiliyor…" : "Yöneticiye gönder"}</button>
-            </div>
-          </form>
-        </section>
-      </div>}
+      {mode === "create" && <SoruSorFormu paylasiliyor={!!islemde["soru-ekle"]} {...{ ders, setDers, konu, setKonu, baslik, setBaslik, aciklama, setAciklama, soruEkle, mesaj, mesajTuru }} />}
+      {sikayetHedef && <SikayetPenceresi kapat={() => setSikayetHedef(null)} gonderiliyor={!!islemde[`sikayet-${sikayetHedef.id}`]} {...{ sikayetHedef, sikayetGonder, sikayetSebebi, setSikayetSebebi, sikayetAciklamasi, setSikayetAciklamasi }} />}
     </main>
   );
 }
