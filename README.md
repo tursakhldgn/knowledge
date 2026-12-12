@@ -13,9 +13,11 @@ Gerekenler: Node.js, npm ve bir Supabase projesi.
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://<proje-id>.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon-anahtari>
-OPENAI_API_KEY=<istege-bagli-kai-koc-anahtari>
-# İsteğe bağlı: KAI Koç modelini seçer. Varsayılan model sunucu kodunda belirlenir.
-KAI_KOC_MODEL=<model-adi>
+GEMINI_API_KEY=<gemini-api-anahtari>
+# İsteğe bağlı: KAI Koç modelini seçer.
+GEMINI_KAI_KOC_MODEL=gemini-3.8-flash
+# İsteğe bağlı: Video analizi modelini seçer.
+GEMINI_VIDEO_MODEL=gemini-3.8-flash
 ```
 
 ```bash
@@ -23,7 +25,11 @@ npm install
 npm run dev
 ```
 
-Uygulamayı [http://localhost:3000](http://localhost:3000) adresinde aç. KAI Koç için sunucu tarafında `OPENAI_API_KEY` gerekir; bu anahtarı `NEXT_PUBLIC_` önekiyle tanımlama.
+Uygulamayı [http://localhost:3000](http://localhost:3000) adresinde aç. KAI Koç ve YouTube video analizi sunucu tarafındaki aynı `GEMINI_API_KEY` anahtarını kullanır. Gemini anahtarını `NEXT_PUBLIC_` önekiyle tanımlama.
+
+KAI Koç kullanım kotası için `supabase/migrations/202612100003_kai_koc_kullanim.sql` ve ardından `supabase/migrations/202612100004_kai_koc_limit_guvenligi.sql` migration'larını Supabase SQL Editor'de sırayla çalıştır.
+
+`/video-notlari` sayfası herkese açık YouTube videolarını analiz eder, seviyeye göre özet ve not çıkarır, istenirse quiz üretir ve kişisel kaynak kitaplığına kaydeder. Özelliği açmadan önce `supabase/migrations/202612120001_video_kaynaklari.sql` migration'ını uygula. Hesap başına saatte 2, günde 3 analiz sınırı vardır.
 
 ## Supabase veritabanı
 

@@ -7,6 +7,7 @@ const GUNLUK_LIMIT = 30;
 const MAKS_METIN = 4000;
 const MAKS_GORSEL_BAYT = 3_500_000;
 const GORSEL_DESENI = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
+const MODEL = process.env.GEMINI_KAI_KOC_MODEL || "gemini-3.8-flash";
 
 const SISTEM_MESAJI = `Sen KAI Eğitim Koçu'sun: TYT/AYT'ye hazırlanan lise öğrencileri için Knowledge uygulamasındaki kişisel eğitim asistanısın.
 
@@ -31,9 +32,12 @@ function hata(mesaj: string, durum: number) {
 export async function POST(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const apiAnahtari = process.env.OPENAI_API_KEY;
-  if (!url || !anonKey || !apiAnahtari) {
-    return hata("KAI Koç şu an kullanılamıyor. Biraz sonra tekrar dene.", 503);
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (!url || !anonKey) {
+    return hata("Uygulama veritabanı ayarı eksik.", 503);
+  }
+  if (!geminiKey) {
+    return hata("KAI Koç için sunucuya GEMINI_API_KEY eklenmeli.", 503);
   }
 
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
@@ -76,48 +80,116 @@ export async function POST(request: Request) {
   if (hakHatasi) {
     if (hakHatasi.message.includes("KAI_SAATLIK_LIMIT")) return hata(`Saatte en fazla ${SAATLIK_LIMIT} soru çözdürebilirsin. Biraz sonra tekrar dene.`, 429);
     if (hakHatasi.message.includes("KAI_GUNLUK_LIMIT")) return hata(`Günlük ${GUNLUK_LIMIT} soru hakkını doldurdun. Yarın tekrar gel.`, 429);
-    return hata("Kullanım hakkın kontrol edilemedi. Biraz sonra tekrar dene.", 500);
+    console.error("[KAI Koç] Kullanım kotası Supabase RPC hatası:", hakHatasi.message);
+    return hata("KAI Koç kullanım kotası Supabase'den alınamadı. `202612100003_kai_koc_kullanim.sql` ve `202612100004_kai_koc_limit_guvenligi.sql` migration'larını sırayla kontrol et.", 503);
   }
 
   const icerik: Array<Record<string, unknown>> = [];
-  if (gorselParcasi) {
-    icerik.push({
-      type: "image_url",
-      image_url: { url: `data:${gorselParcasi.mediaType};base64,${gorselParcasi.veri}`, detail: "high" },
-    });
-  }
   const istek = [
     temizDers ? `Ders: ${temizDers}` : "",
     temizMetin ? `Öğrencinin sorusu / notu:\n${temizMetin}` : "Görseldeki soruyu çöz.",
   ].filter(Boolean).join("\n\n");
   icerik.push({ type: "text", text: istek });
+  if (gorselParcasi) {
+    icerik.push({
+      type: "image",
+      data: gorselParcasi.veri,
+      mime_type: gorselParcasi.mediaType,
+    });
+  }
 
   try {
-    const yanit = await fetch("https://api.openai.com/v1/chat/completions", {
+    const yanit = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: `Bearer ${apiAnahtari}`,
+        "x-goog-api-key": geminiKey,
       },
       body: JSON.stringify({
-        model: process.env.KAI_KOC_MODEL || "gpt-4o",
-        max_completion_tokens: 2000,
-        messages: [
-          { role: "system", content: SISTEM_MESAJI },
-          { role: "user", content: icerik },
-        ],
+        model: MODEL,
+        system_instruction: SISTEM_MESAJI,
+        input: icerik,
+        generation_config: { max_output_tokens: 2000, thinking_level: "low" },
+        store: false,
+        stream: true,
       }),
       signal: AbortSignal.timeout(55_000),
     });
     if (!yanit.ok) {
+      if (yanit.status === 429) return hata("Gemini şu anda çok sayıda istek alıyor. Biraz sonra tekrar dene.", 429);
+      if (yanit.status === 400 || yanit.status === 401 || yanit.status === 403) {
+        return hata("Gemini yanıt veremedi. API anahtarını ve model ayarını kontrol et.", 502);
+      }
       return hata("KAI Koç şu an cevap veremedi. Biraz sonra tekrar dene.", 502);
     }
-    const sonuc = (await yanit.json()) as { choices?: Array<{ message?: { content?: string | null } }> };
-    const cevap = (sonuc.choices?.[0]?.message?.content ?? "").trim();
-    if (!cevap) {
-      return hata("KAI Koç boş cevap döndürdü. Tekrar dene.", 502);
-    }
-    return Response.json({ cevap });
+    if (!yanit.body) return hata("Gemini yanıt akışını başlatamadı. Tekrar dene.", 502);
+
+    const kaynak = yanit.body;
+    const akit = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const okuyucu = kaynak.getReader();
+        const kodlayici = new TextEncoder();
+        const cozkodlayici = new TextDecoder();
+        let kalan = "";
+        let metin = "";
+        let hataAlindi = false;
+
+        const gonder = (veri: { text?: string; hata?: string }) => {
+          controller.enqueue(kodlayici.encode(`data: ${JSON.stringify(veri)}\n\n`));
+        };
+
+        const parcayiIsle = (blok: string) => {
+          const hamVeri = blok.split(/\r?\n/)
+            .filter((satir) => satir.startsWith("data:"))
+            .map((satir) => satir.slice(5).trimStart())
+            .join("\n");
+          if (!hamVeri || hamVeri === "[DONE]") return;
+          try {
+            const olay = JSON.parse(hamVeri) as {
+              event_type?: string;
+              delta?: { type?: string; text?: string };
+            };
+            if (olay.event_type === "step.delta" && olay.delta?.type === "text" && olay.delta.text) {
+              metin += olay.delta.text;
+              gonder({ text: olay.delta.text });
+            } else if (olay.event_type === "error") {
+              hataAlindi = true;
+              gonder({ hata: "Gemini yanıtı tamamlayamadı. Tekrar deneyebilirsin." });
+            }
+          } catch {
+            // Ignore non-JSON keep-alive frames from the upstream stream.
+          }
+        };
+
+        try {
+          while (!hataAlindi) {
+            const { done, value } = await okuyucu.read();
+            if (done) break;
+            kalan += cozkodlayici.decode(value, { stream: true });
+            const bloklar = kalan.split(/\r?\n\r?\n/);
+            kalan = bloklar.pop() ?? "";
+            for (const blok of bloklar) parcayiIsle(blok);
+          }
+          kalan += cozkodlayici.decode();
+          if (kalan.trim()) parcayiIsle(kalan);
+          if (!hataAlindi && !metin.trim()) gonder({ hata: "KAI Koç boş cevap döndürdü. Tekrar dene." });
+        } catch {
+          if (!hataAlindi) gonder({ hata: "KAI yanıtı kesildi. Tekrar deneyebilirsin." });
+        } finally {
+          okuyucu.releaseLock();
+          controller.close();
+        }
+      },
+    });
+
+    return new Response(akit, {
+      headers: {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-cache, no-transform",
+        connection: "keep-alive",
+        "x-accel-buffering": "no",
+      },
+    });
   } catch {
     return hata("KAI Koç zamanında cevap veremedi. Tekrar dene.", 504);
   }
