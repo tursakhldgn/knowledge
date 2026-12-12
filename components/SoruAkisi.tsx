@@ -7,11 +7,11 @@ import { supabase } from "@/lib/supabase";
 import { DERSLER, DERS_LISTESI } from "@/lib/dersler";
 import { tumSatirlar } from "@/lib/tum-satirlar";
 import { parcala } from "@/lib/parcala";
-import Yazar from "@/components/soru/Yazar";
+import SoruKarti from "@/components/soru/SoruKarti";
 import AnlatimKisitiUyarisi from "@/components/soru/AnlatimKisitiUyarisi";
 import SikayetPenceresi from "@/components/soru/SikayetPenceresi";
 import SoruSorFormu from "@/components/soru/SoruSorFormu";
-import { KUTU, type Soru, type Anlatim, type Oy, type AnlatimItibari, type Kisit, type Profil, type SikayetHedef } from "@/components/soru/tipler";
+import { type Soru, type Anlatim, type Oy, type AnlatimItibari, type Kisit, type Profil, type SikayetHedef } from "@/components/soru/tipler";
 import PaylasPaneli from "@/components/PaylasPaneli";
 import SoruFiltreleri from "@/components/SoruFiltreleri";
 
@@ -428,13 +428,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
     return oylar.filter((o) => o.anlatim_id === anlatimId).length;
   }
 
-  function oyTuruSayisi(anlatimId: string, tur: Oy["oy_turu"]) {
-    return oylar.filter((o) => o.anlatim_id === anlatimId && o.oy_turu === tur).length;
-  }
 
-  function benimOyum(anlatimId: string) {
-    return oylar.find((o) => o.anlatim_id === anlatimId && o.kullanici_id === benimId)?.oy_turu ?? null;
-  }
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -448,8 +442,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
     return () => clearTimeout(zamanlayici);
   }, [anlatimlar, sorular]);
 
-  const kutu = KUTU;
-
+  
   return (
     <main data-app-theme="light" className={`mx-auto grid min-h-dvh w-full grid-cols-1 content-start gap-5 px-4 pt-6 pb-28 text-slate-100 sm:px-6 sm:pt-8 xl:px-8 xl:pt-10 ${mode === "create" ? "max-w-3xl" : "max-w-xl"}`}>
       {anlatimKisiti && <AnlatimKisitiUyarisi {...{ anlatimKisiti, itirazTaslagi, setItirazTaslagi, itirazEt }} />}
@@ -517,159 +510,20 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
             .sort((x, y) => oySayisi(y.id) - oySayisi(x.id));
 
           return (
-            <article
+            <SoruKarti
               key={s.id}
-              id={`soru-${s.id}`}
-              className="border-b border-white/10 pb-6 sm:rounded-2xl sm:border sm:bg-slate-900 sm:p-5"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <Yazar p={profiller[s.kullanici_id]} itibarlar={itibarlar} />
-              </div>
-              <p className="mt-2 text-xs font-semibold text-cyan-300">
-                {s.ders} / {s.konu}
-              </p>
-              {duzenlenenSoruId === s.id ? (
-                <div className="mt-3 flex min-w-0 flex-col gap-3">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <select className={kutu} value={soruDersTaslak} onChange={(e) => { setSoruDersTaslak(e.target.value); setSoruKonuTaslak(DERSLER[e.target.value][0]); }} aria-label="Ders">
-                      {DERS_LISTESI.map((dersSecenegi) => <option key={dersSecenegi}>{dersSecenegi}</option>)}
-                    </select>
-                    <select className={kutu} value={soruKonuTaslak} onChange={(e) => setSoruKonuTaslak(e.target.value)} aria-label="Konu">
-                      {(DERSLER[soruDersTaslak] ?? []).map((konuSecenegi) => <option key={konuSecenegi}>{konuSecenegi}</option>)}
-                    </select>
-                  </div>
-                  <input className={kutu} maxLength={180} value={soruBaslikTaslak} onChange={(e) => setSoruBaslikTaslak(e.target.value)} aria-label="Soru başlığı" />
-                  <textarea className={kutu} rows={3} maxLength={2000} value={soruAciklamaTaslak} onChange={(e) => setSoruAciklamaTaslak(e.target.value)} placeholder="Açıklama (isteğe bağlı)" aria-label="Soru açıklaması" />
-                  <div className="flex flex-wrap gap-3">
-                    <button onClick={() => void soruGuncelle(s.id)} className="min-h-10 rounded-lg bg-cyan-300 px-4 py-2 font-semibold text-slate-950">Değişiklikleri kaydet</button>
-                    <button onClick={() => setDuzenlenenSoruId("")} className="min-h-10 rounded-lg border border-white/10 px-4 py-2 text-slate-300">Vazgeç</button>
-                  </div>
-                </div>
-              ) : <>
-                <h3 className="mt-1.5 text-lg font-semibold leading-snug">{s.baslik}</h3>
-                {s.aciklama && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-300">{s.aciklama}</p>}
-                <div className="-mx-2.5 mt-1 flex items-center">
-                  <button
-                    onClick={() => setPaylasilan(s)}
-                    aria-label="Paylaş ve meydan oku"
-                    className="flex h-11 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold text-slate-100 hover:bg-white/5"
-                  >
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" /></svg>
-                    Meydan oku
-                  </button>
-                  <button
-                    onClick={() => void kaydetDegistir(s.id)}
-                    disabled={!!islemde[`kaydet-${s.id}`]}
-                    aria-pressed={kaydedilenler.has(s.id)}
-                    aria-label={kaydedilenler.has(s.id) ? "Kaydedilenlerden çıkar" : "Kaydet"}
-                    className="ml-auto flex h-11 w-11 items-center justify-center rounded-full text-slate-100 hover:bg-white/5"
-                  >
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill={kaydedilenler.has(s.id) ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
-                  </button>
-                </div>
-              </>}
-
-              {s.kullanici_id === benimId ? (
-                <div className="mt-2 flex flex-wrap gap-4">
-                  <button onClick={() => { setDuzenlenenSoruId(s.id); setSoruDersTaslak(s.ders); setSoruKonuTaslak(s.konu); setSoruBaslikTaslak(s.baslik); setSoruAciklamaTaslak(s.aciklama ?? ""); }} className="min-h-10 text-sm text-cyan-200 underline underline-offset-4">Düzenle</button>
-                  <button onClick={() => soruSil(s.id)} disabled={!!islemde[`sil-${s.id}`]} className="min-h-10 text-sm text-red-400 underline underline-offset-4">Soruyu sil</button>
-                </div>
-              ) : (
-                <button
-                  onClick={() => sikayetEt("soru", s.id)}
-                  className="mt-2 text-sm text-slate-400 underline"
-                >
-                  Şikâyet et
-                </button>
-              )}
-
-              <div className="mt-5 flex flex-col gap-3 border-t border-white/10 pt-4">
-                <p className="text-sm font-semibold text-slate-200">
-                  Anlatımlar ({buSorununAnlatimlari.length})
-                </p>
-
-                {buSorununAnlatimlari.map((a) => {
-                  const benimki = a.kullanici_id === benimId;
-                  const benimOy = benimOyum(a.id);
-                  return (
-                    <div
-                      key={a.id}
-                      id={`anlatim-${a.id}`}
-                      className="rounded-xl border border-white/5 bg-slate-950/70 p-4 text-sm"
-                    >
-                      <Yazar p={profiller[a.kullanici_id]} itibarlar={itibarlar} />
-                      {duzenlenenAnlatimId === a.id ? (
-                        <div className="mt-3 flex flex-col gap-3">
-                          <textarea className={kutu} rows={4} maxLength={5000} value={anlatimTaslak} onChange={(e) => setAnlatimTaslak(e.target.value)} aria-label="Anlatım içeriği" />
-                          <div className="flex flex-wrap gap-3">
-                            <button onClick={() => void anlatimGuncelle(a.id)} className="min-h-10 rounded-lg bg-cyan-300 px-4 py-2 font-semibold text-slate-950">Değişiklikleri kaydet</button>
-                            <button onClick={() => setDuzenlenenAnlatimId("")} className="min-h-10 rounded-lg border border-white/10 px-4 py-2 text-slate-300">Vazgeç</button>
-                          </div>
-                        </div>
-                      ) : <p className="whitespace-pre-wrap break-words">{a.icerik}</p>}
-                      <div className="mt-2 flex items-center gap-3">
-                        {benimki ? (
-                          <>
-                            <span className="text-slate-400">
-                              👍 {oySayisi(a.id)} · senin anlatımın
-                            </span>
-                            <button onClick={() => { setDuzenlenenAnlatimId(a.id); setAnlatimTaslak(a.icerik); }} className="min-h-10 text-cyan-200 underline">Düzenle</button>
-                            <button
-                              onClick={() => anlatimSil(a.id)}
-                              disabled={!!islemde[`sil-${a.id}`]}
-                              className="text-red-400 underline"
-                            >
-                              Sil
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <div className="flex flex-wrap gap-2" role="group" aria-label="Anlatımı değerlendir">
-                              {([["faydali", "Faydalı", "👍"], ["yetersiz", "Yeterince faydalı değil", "👎"], ["yanlis", "Yanlış bilgi", "⚠"]] as const).map(([tur, etiket, simge]) => <button
-                                key={tur}
-                                type="button"
-                                onClick={() => void oyVer(a.id, benimOy, tur)}
-                                disabled={!!islemde[`oy-${a.id}`]}
-                                aria-pressed={benimOy === tur}
-                                className={`min-h-10 rounded-full border px-3 text-xs font-semibold transition disabled:opacity-60 ${benimOy === tur ? "border-cyan-300 bg-cyan-300/15 text-cyan-100" : "border-white/10 text-slate-300 hover:border-white/30"}`}
-                              >{simge} {etiket} · {oyTuruSayisi(a.id, tur)}</button>)}
-                              {benimOy && <button type="button" onClick={() => void oyVer(a.id, benimOy, null)} disabled={!!islemde[`oy-${a.id}`]} className="min-h-10 px-2 text-xs text-slate-400 underline">Oyumu kaldır</button>}
-                            </div>
-                            <button
-                              onClick={() => sikayetEt("anlatim", a.id)}
-                              className="text-slate-400 underline"
-                            >
-                              Şikâyet et
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-
-               {anlatimKisiti ? <p className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-3 text-sm text-amber-100">Anlatım paylaşma özelliğin geçici olarak kısıtlandı. Yukarıdan itiraz edebilir veya süre bitince yeniden paylaşabilirsin.</p> : <><textarea
-  className={kutu}
-  rows={3}
-  placeholder="Bu konuyu nasıl anlatırsın? (en az 10 karakter)"
-  value={yeniAnlatim[s.id] ?? ""}
-  onChange={(e) =>
-    setYeniAnlatim({ ...yeniAnlatim, [s.id]: e.target.value })
-  }
-/>
-{anlatimHata[s.id] && (
-  <p className="text-sm text-red-400">{anlatimHata[s.id]}</p>
-)}
-<button
-  onClick={() => anlatimEkle(s.id)}
-  disabled={!!islemde[`anlatim-${s.id}`]}
-  className="self-start rounded bg-gray-600 px-4 py-2 text-on-accent disabled:opacity-50"
->
-  {islemde[`anlatim-${s.id}`] ? "Gönderiliyor…" : "Anlat"}
-</button>
-               </>}
-              </div>
-            </article>
+              profil={profiller[s.kullanici_id]}
+              kayitli={kaydedilenler.has(s.id)}
+              paylas={() => setPaylasilan(s)}
+              duzenleniyor={duzenlenenSoruId === s.id}
+              duzenlemeyiAc={() => { setDuzenlenenSoruId(s.id); setSoruDersTaslak(s.ders); setSoruKonuTaslak(s.konu); setSoruBaslikTaslak(s.baslik); setSoruAciklamaTaslak(s.aciklama ?? ""); }}
+              duzenlemeyiKapat={() => setDuzenlenenSoruId("")}
+              kisitli={!!anlatimKisiti}
+              taslak={yeniAnlatim[s.id] ?? ""}
+              setTaslak={(v) => setYeniAnlatim((x) => ({ ...x, [s.id]: v }))}
+              anlatimHatasi={anlatimHata[s.id]}
+              {...{ s, buSorununAnlatimlari, oylar, profiller, itibarlar, benimId, islemde, kaydetDegistir, soruDersTaslak, setSoruDersTaslak, soruKonuTaslak, setSoruKonuTaslak, soruBaslikTaslak, setSoruBaslikTaslak, soruAciklamaTaslak, setSoruAciklamaTaslak, soruGuncelle, soruSil, sikayetEt, duzenlenenAnlatimId, setDuzenlenenAnlatimId, anlatimTaslak, setAnlatimTaslak, anlatimGuncelle, anlatimSil, oyVer, anlatimEkle }}
+            />
           );
         })}
        {dahaVar && (
