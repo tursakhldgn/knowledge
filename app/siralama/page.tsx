@@ -119,7 +119,7 @@ export default function Siralama() {
           ))
         )}
       </section>
-      <p className="mt-3 text-xs leading-5 text-slate-500">Puan, anlatımların aldığı toplam oy sayısına göre hesaplanır. Eşit puanda daha çok anlatım paylaşan üstte görünür.</p>
+      <p className="mt-3 text-xs leading-5 text-slate-500">Puan, anlatımların aldığı faydalı oy sayısına göre hesaplanır. Eşit puanda daha çok anlatım paylaşan üstte görünür.</p>
     </main>
   );
 }
