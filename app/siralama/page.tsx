@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { tumSatirlar } from "@/lib/tum-satirlar";
 
 type SiraKullanicisi = {
+  sira: number;
   kullanici_id: string;
   takma_ad: string | null;
   avatar_url: string | null;
@@ -34,57 +34,16 @@ export default function Siralama() {
       }
       setBenimId(kullanici.user.id);
 
-      const [anlatimSonucu, oySonucu, profilSonucu] = await Promise.all([
-        tumSatirlar<{ id: string; kullanici_id: string }>((bas, son) =>
-          supabase.from("anlatimlar").select("id, kullanici_id").order("id").range(bas, son)),
-        tumSatirlar<{ anlatim_id: string }>((bas, son) =>
-          supabase.from("oylar").select("anlatim_id").order("anlatim_id").order("kullanici_id").range(bas, son)),
-        tumSatirlar<{ kullanici_id: string; takma_ad: string | null; avatar_url: string | null }>((bas, son) =>
-          supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url").order("kullanici_id").range(bas, son)),
-      ]);
+      const { data, error } = await supabase.rpc("topluluk_siralamasi");
 
       if (!aktif) return;
-      const sorguHatasi = anlatimSonucu.error ?? oySonucu.error ?? profilSonucu.error;
-      if (sorguHatasi) {
+      if (error) {
         setHata("Sıralama yüklenemedi. Biraz sonra tekrar dene.");
         setYukleniyor(false);
         return;
       }
 
-      const anlatimlar = anlatimSonucu.data ?? [];
-      const oylar = oySonucu.data ?? [];
-      const profiller = profilSonucu.data ?? [];
-      const oySayilari: Record<string, number> = {};
-      oylar.forEach((oy) => {
-        oySayilari[oy.anlatim_id] = (oySayilari[oy.anlatim_id] ?? 0) + 1;
-      });
-
-      const kullanicilar: Record<string, SiraKullanicisi> = {};
-      anlatimlar.forEach((anlatim) => {
-        const kisi = kullanicilar[anlatim.kullanici_id] ?? {
-          kullanici_id: anlatim.kullanici_id,
-          takma_ad: null,
-          avatar_url: null,
-          puan: 0,
-          anlatim_sayisi: 0,
-        };
-        kisi.anlatim_sayisi += 1;
-        kisi.puan += oySayilari[anlatim.id] ?? 0;
-        kullanicilar[anlatim.kullanici_id] = kisi;
-      });
-
-      profiller.forEach((profil) => {
-        const kisi = kullanicilar[profil.kullanici_id];
-        if (kisi) {
-          kisi.takma_ad = profil.takma_ad;
-          kisi.avatar_url = profil.avatar_url;
-        }
-      });
-
-      const siraliListe = Object.values(kullanicilar).sort(
-        (a, b) => b.puan - a.puan || b.anlatim_sayisi - a.anlatim_sayisi
-      );
-      setListe(siraliListe);
+      setListe((data ?? []) as SiraKullanicisi[]);
       setHata("");
       setYukleniyor(false);
     }
@@ -109,7 +68,7 @@ export default function Siralama() {
     };
   }, [router]);
 
-  const benimSiralamam = liste.findIndex((kisi) => kisi.kullanici_id === benimId);
+  const ben = liste.find((kisi) => kisi.kullanici_id === benimId);
 
   return (
     <main data-app-theme="light" className="mx-auto min-h-dvh w-full max-w-5xl px-4 pt-6 pb-28 text-slate-100 sm:px-6 sm:pt-10 xl:px-8">
@@ -120,10 +79,10 @@ export default function Siralama() {
         <p className="mt-4 inline-flex rounded-full border border-white/10 bg-slate-950/60 px-3 py-1.5 text-xs text-slate-400">Tüm zamanlar</p>
       </header>
 
-      {benimSiralamam >= 10 && (
+      {ben && ben.sira > 10 && (
         <div className="mb-4 flex items-center justify-between rounded-2xl border border-cyan-300/20 bg-cyan-300/10 px-4 py-3 text-sm">
-          <span className="text-cyan-100">Senin sıran: <strong>#{benimSiralamam + 1}</strong></span>
-          <span className="text-cyan-200">{liste[benimSiralamam].puan} puan</span>
+          <span className="text-cyan-100">Senin sıran: <strong>#{ben.sira}</strong></span>
+          <span className="text-cyan-200">{ben.puan} puan</span>
         </div>
       )}
 

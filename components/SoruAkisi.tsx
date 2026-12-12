@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { DERSLER, DERS_LISTESI } from "@/lib/dersler";
 import { tumSatirlar } from "@/lib/tum-satirlar";
+import { parcala } from "@/lib/parcala";
 import PaylasPaneli from "@/components/PaylasPaneli";
 import RozetGorseli from "@/components/RozetGorseli";
 import SoruFiltreleri from "@/components/SoruFiltreleri";
@@ -36,6 +37,8 @@ type Oy = {
   oy_turu: "faydali" | "yetersiz" | "yanlis";
 };
 
+const SAYFA_BOYUTU = 20;
+
 type AnlatimItibari = { kullanici_id: string; rozet: string | null; olumsuz_rozet: string | null };
 type Kisit = { seviye: number; bitis: string; neden: string; itiraz_bekliyor: boolean };
 
@@ -50,7 +53,6 @@ const SIKAYET_SEBEPLERI = ["Yanlış veya yanıltıcı bilgi", "Hakaret ya da ta
 
 export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" | "create" }) {
   const router = useRouter();
-  const [simdi, setSimdi] = useState(0);
   const [sorular, setSorular] = useState<Soru[]>([]);
   const [anlatimlar, setAnlatimlar] = useState<Anlatim[]>([]);
   const [oylar, setOylar] = useState<Oy[]>([]);
@@ -91,6 +93,14 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   const [sikayetHedef, setSikayetHedef] = useState<SikayetHedef | null>(null);
   const [sikayetSebebi, setSikayetSebebi] = useState(SIKAYET_SEBEPLERI[0]);
   const [sikayetAciklamasi, setSikayetAciklamasi] = useState("");
+  const [sayfa, setSayfa] = useState({ anahtar: "", adet: SAYFA_BOYUTU });
+  const [dahaVar, setDahaVar] = useState(false);
+  const istekNoRef = useRef(0);
+
+  // A changed filter starts again from the first page.
+  const filtreAnahtari = JSON.stringify([filtreDers, filtreKonu, filtreZaman, filtreDurum, sirala, arama.trim()]);
+  const adet = sayfa.anahtar === filtreAnahtari ? sayfa.adet : SAYFA_BOYUTU;
+  const sorguRef = useRef({ filtreDers, filtreKonu, filtreZaman, filtreDurum, sirala, arama, adet });
 
   function bildir(metin: string, tur: "hata" | "bilgi" = "hata") {
     setMesaj(metin);
@@ -123,43 +133,94 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   }, [mesaj, mode]);
   
   async function verileriGetir() {
-    const [s, a, o, p, k, r, kisit] = await Promise.all([
-      tumSatirlar<Soru>((bas, son) =>
-        supabase.from("sorular").select("*")
-          .order("olusturma_tarihi", { ascending: false }).order("id")
-          .range(bas, son)),
-      tumSatirlar<Anlatim>((bas, son) =>
-        supabase.from("anlatimlar").select("*")
-          .order("olusturma_tarihi", { ascending: true }).order("id")
-          .range(bas, son)),
-      tumSatirlar<Oy>((bas, son) =>
-        supabase.from("oylar").select("anlatim_id, kullanici_id, oy_turu")
-          .order("anlatim_id").order("kullanici_id")
-          .range(bas, son)),
-      tumSatirlar<Profil>((bas, son) =>
-        supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url")
-          .order("kullanici_id")
-          .range(bas, son)),
-      tumSatirlar<{ soru_id: string }>((bas, son) =>
-        supabase.from("kaydedilen_sorular").select("soru_id")
-          .order("soru_id")
-          .range(bas, son)),
-      tumSatirlar<AnlatimItibari>((bas, son) =>
-        supabase.from("profil_anlatim_itibari").select("kullanici_id, rozet, olumsuz_rozet")
-          .order("kullanici_id").range(bas, son)),
-      supabase.rpc("anlatim_kisit_durumu"),
+    const istekNo = ++istekNoRef.current;
+    const kisitSorgusu = supabase.rpc("anlatim_kisit_durumu");
+    if (mode === "create") {
+      const kisit = await kisitSorgusu;
+      setAnlatimKisiti(((kisit.data ?? []) as Kisit[])[0] ?? null);
+      return;
+    }
+
+    // Read through the ref: realtime callbacks keep the first render's closure.
+    const q = sorguRef.current;
+    const gun = q.filtreZaman === "gun" ? 1 : q.filtreZaman === "hafta" ? 7 : q.filtreZaman === "ay" ? 30 : 0;
+    const [s, kisit] = await Promise.all([
+      // One extra row tells us whether there is a next page.
+      supabase.rpc("akis_sorulari", {
+        p_ders: q.filtreDers,
+        p_konu: q.filtreKonu,
+        p_gun: gun,
+        p_durum: q.filtreDurum,
+        p_arama: q.arama,
+        p_sirala: q.sirala,
+        p_limit: q.adet + 1,
+      }),
+      kisitSorgusu,
     ]);
-    if (s.error) bildir("Sorular yüklenemedi. Sayfayı yenileyip tekrar dene.");
-    else setSorular(s.data ?? []);
+    if (istekNo !== istekNoRef.current) return;
+    setAnlatimKisiti(((kisit.data ?? []) as Kisit[])[0] ?? null);
+    if (s.error) {
+      bildir("Sorular yüklenemedi. Sayfayı yenileyip tekrar dene.");
+      setYukleniyor(false);
+      return;
+    }
+    const gelen = (s.data ?? []) as Soru[];
+    const liste = gelen.slice(0, q.adet);
+
+    // A shared link may point at a question that is not on the first page.
+    const filtresiz = !q.filtreDers && !q.filtreKonu && !gun && q.filtreDurum === "hepsi" && !q.arama.trim();
+    const params = new URLSearchParams(window.location.search);
+    let hedefSoruId = params.get("soru");
+    const hedefAnlatimId = params.get("anlatim");
+    if (filtresiz && hedefAnlatimId) {
+      const { data } = await supabase.from("anlatimlar").select("soru_id").eq("id", hedefAnlatimId).maybeSingle();
+      hedefSoruId = data?.soru_id ?? hedefSoruId;
+    }
+    if (filtresiz && hedefSoruId && !liste.some((x) => x.id === hedefSoruId)) {
+      const { data } = await supabase.from("sorular").select("*").eq("id", hedefSoruId).maybeSingle();
+      if (data) liste.unshift(data as Soru);
+    }
+
+    const soruIdleri = liste.map((x) => x.id);
+    const [a, k] = await Promise.all([
+      parcala(soruIdleri, (idler) =>
+        tumSatirlar<Anlatim>((bas, son) =>
+          supabase.from("anlatimlar").select("*").in("soru_id", idler)
+            .order("olusturma_tarihi", { ascending: true }).order("id")
+            .range(bas, son))),
+      parcala(soruIdleri, (idler) =>
+        tumSatirlar<{ soru_id: string }>((bas, son) =>
+          supabase.from("kaydedilen_sorular").select("soru_id").in("soru_id", idler)
+            .order("soru_id")
+            .range(bas, son))),
+    ]);
+    const anlatimIdleri = (a.data ?? []).map((x) => x.id);
+    const kisiIdleri = [...new Set([...liste, ...(a.data ?? [])].map((x) => x.kullanici_id))];
+    const [o, p, r] = await Promise.all([
+      parcala(anlatimIdleri, (idler) =>
+        tumSatirlar<Oy>((bas, son) =>
+          supabase.from("oylar").select("anlatim_id, kullanici_id, oy_turu").in("anlatim_id", idler)
+            .order("anlatim_id").order("kullanici_id")
+            .range(bas, son))),
+      parcala(kisiIdleri, (idler) =>
+        tumSatirlar<Profil>((bas, son) =>
+          supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url").in("kullanici_id", idler)
+            .order("kullanici_id")
+            .range(bas, son))),
+      parcala(kisiIdleri, (idler) =>
+        tumSatirlar<AnlatimItibari>((bas, son) =>
+          supabase.from("profil_anlatim_itibari").select("kullanici_id, rozet, olumsuz_rozet").in("kullanici_id", idler)
+            .order("kullanici_id")
+            .range(bas, son))),
+    ]);
+    if (istekNo !== istekNoRef.current) return;
+
+    setSorular(liste);
+    setDahaVar(gelen.length > q.adet);
     if (a.data) setAnlatimlar(a.data);
     if (o.data) setOylar(o.data);
-    if (r.data) setItibarlar(Object.fromEntries((r.data as AnlatimItibari[]).map((item) => [item.kullanici_id, item])));
-    setAnlatimKisiti(((kisit.data ?? []) as Kisit[])[0] ?? null);
-    if (p.data) {
-      const harita: Record<string, Profil> = {};
-      p.data.forEach((x) => (harita[x.kullanici_id] = x));
-      setProfiller(harita);
-    }
+    if (r.data) setItibarlar(Object.fromEntries(r.data.map((item) => [item.kullanici_id, item])));
+    if (p.data) setProfiller(Object.fromEntries(p.data.map((x) => [x.kullanici_id, x])));
     if (k.data) setKaydedilenler(new Set(k.data.map((x) => x.soru_id)));
     setYukleniyor(false);
   }
@@ -213,7 +274,6 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
         return;
       }
       setBenimId(data.user.id);
-      setSimdi(Date.now());
       const { data: p } = await supabase
   .from("profiller")
   .select("takma_ad")
@@ -224,7 +284,6 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
   setProfilEksik(true);
 }
       if (!aktif) return;
-      verileriGetir();
 
       kanal = supabase
         .channel("sorular-anlik-akis")
@@ -244,6 +303,14 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
       if (kanal) void supabase.removeChannel(kanal);
     };
   }, [router]);
+
+  // First load, filter changes and "load more". Short delay while typing.
+  useEffect(() => {
+    sorguRef.current = { filtreDers, filtreKonu, filtreZaman, filtreDurum, sirala, arama, adet };
+    if (!benimId) return;
+    const zamanlayici = setTimeout(() => void verileriGetir(), 250);
+    return () => clearTimeout(zamanlayici);
+  }, [benimId, filtreDers, filtreKonu, filtreZaman, filtreDurum, sirala, arama, adet]);
 
   async function soruEkle() {
     await tekSeferde("soru-ekle", async () => {
@@ -419,34 +486,6 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
   return p?.kullanici_id ? <Link href={`/profil/${p.kullanici_id}`} className="w-fit rounded-md outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-cyan-300">{icerik}</Link> : icerik;
 }
 
-  const gorunen = sorular.filter((s) => {
-    const soruAnlatimlari = anlatimlar.filter((anlatim) => anlatim.soru_id === s.id);
-    if (filtreDers && s.ders !== filtreDers) return false;
-    if (filtreKonu && s.konu !== filtreKonu) return false;
-    const zamanAraligi = filtreZaman === "gun" ? 24 * 60 * 60 * 1000 : filtreZaman === "hafta" ? 7 * 24 * 60 * 60 * 1000 : filtreZaman === "ay" ? 30 * 24 * 60 * 60 * 1000 : 0;
-    if (zamanAraligi && simdi - Date.parse(s.olusturma_tarihi) > zamanAraligi) return false;
-    if (filtreDurum === "cevapli" && !soruAnlatimlari.length) return false;
-    if (filtreDurum === "cevapsiz" && soruAnlatimlari.length) return false;
-    if (arama.trim()) {
-      const sorgu = arama.trim().toLocaleLowerCase("tr-TR");
-      const yazar = profiller[s.kullanici_id]?.takma_ad ?? "";
-      const metin = `${s.baslik} ${s.konu} ${s.ders} ${s.aciklama ?? ""} ${yazar} ${soruAnlatimlari.map((a) => a.icerik).join(" ")}`.toLocaleLowerCase("tr-TR");
-      if (!metin.includes(sorgu)) return false;
-    }
-    return true;
-  }).sort((a, b) => {
-    if (sirala === "oy") {
-      const aOy = anlatimlar.filter((item) => item.soru_id === a.id).reduce((toplam, item) => toplam + oySayisi(item.id), 0);
-      const bOy = anlatimlar.filter((item) => item.soru_id === b.id).reduce((toplam, item) => toplam + oySayisi(item.id), 0);
-      return bOy - aOy || Date.parse(b.olusturma_tarihi) - Date.parse(a.olusturma_tarihi);
-    }
-    if (sirala === "anlatim") {
-      const fark = anlatimlar.filter((item) => item.soru_id === b.id).length - anlatimlar.filter((item) => item.soru_id === a.id).length;
-      return fark || Date.parse(b.olusturma_tarihi) - Date.parse(a.olusturma_tarihi);
-    }
-    return Date.parse(b.olusturma_tarihi) - Date.parse(a.olusturma_tarihi);
-  });
-
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const anlatimId = params.get("anlatim");
@@ -523,7 +562,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
        {yukleniyor && (
          <p role="status" className="py-12 text-center text-sm text-slate-400">Sorular yükleniyor…</p>
        )}
-       {!yukleniyor && gorunen.length === 0 && (
+       {!yukleniyor && sorular.length === 0 && (
          <div className="rounded-2xl border border-dashed border-white/15 bg-slate-900/50 px-6 py-12 text-center">
            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-300/10 text-2xl text-cyan-200">?</span>
            <h2 className="mt-4 text-lg font-semibold text-white">Henüz soru yok</h2>
@@ -531,7 +570,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
            <Link href="/soru-ekle" className="mt-5 inline-flex rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200">Soru sor</Link>
          </div>
        )}
-       {gorunen.map((s) => {
+       {sorular.map((s) => {
           const buSorununAnlatimlari = anlatimlar
             .filter((a) => a.soru_id === s.id)
             .sort((x, y) => oySayisi(y.id) - oySayisi(x.id));
@@ -692,6 +731,15 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
             </article>
           );
         })}
+       {dahaVar && (
+         <button
+           type="button"
+           onClick={() => setSayfa({ anahtar: filtreAnahtari, adet: adet + SAYFA_BOYUTU })}
+           className="min-h-11 self-center rounded-full border border-white/10 px-5 text-sm font-semibold text-slate-200 hover:border-white/30"
+         >
+           Daha fazla göster
+         </button>
+       )}
       </section>}
 
       {mode === "create" && <section id="soru-paylas" className="flex min-w-0 flex-col gap-3 px-1 py-3">
