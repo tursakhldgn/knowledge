@@ -334,3 +334,21 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* iOS PWA: hiçbir içerik saat/kamera alanına girmesin. */
+html, body {
+  overflow-x: clip; /* "hidden" yapışkan üst barı bozuyordu */
+}
+body {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+/* Kaydırılan içeriği örten şerit. Koyu, çünkü iOS saat ve pil simgelerini beyaz çiziyor. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  background: #0e1220;
+  z-index: 60;
+  pointer-events: none;
+}
