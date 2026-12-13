@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabase";
 type Bildirim = {
   id: string;
   gonderen_id: string | null;
-  tur: "oy" | "mesaj";
+  tur: "oy" | "mesaj" | "cevap";
   anlatim_id: string | null;
   olusturma_tarihi: string;
   okundu_at: string | null;
@@ -35,7 +35,7 @@ export default function Bildirimler() {
       .order("olusturma_tarihi", { ascending: false })
       .limit(100);
     if (error) {
-      setHata("Bildirimler yüklenemedi. Veritabanı kurulumunu kontrol edip tekrar dene.");
+      setHata("Bildirimler yüklenemedi. Biraz sonra tekrar dene.");
       setYukleniyor(false);
       return;
     }
@@ -109,7 +109,7 @@ export default function Bildirimler() {
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-300">Haber akışı</p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight">Bildirimler</h1>
-          <p className="mt-2 text-sm text-slate-400">Yeni mesajlarını ve anlatımlarına gelen oyları burada görürsün.</p>
+          <p className="mt-2 text-sm text-slate-400">Mesajlarını, sorularına gelen anlatımları ve faydalı oyları burada görürsün.</p>
         </div>
         <button type="button" onClick={() => void tumunuOkunduYap()} disabled={!okunmamisSayisi} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40">Tümünü okundu yap</button>
       </div>
@@ -125,16 +125,16 @@ export default function Bildirimler() {
             <Link key={item.id} href={href} onClick={() => { if (!item.okundu_at) void okunduYap(item.id); }} className={`flex items-center gap-4 border-b border-white/5 p-4 transition last:border-b-0 hover:bg-white/5 sm:p-5 ${item.okundu_at ? "" : "bg-cyan-300/[0.06]"}`}>
               <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-slate-800 text-lg text-cyan-100">
                 {profil?.avatar_url ? <img src={profil.avatar_url} alt="" className="h-full w-full object-cover" /> : profil?.takma_ad?.[0]?.toLocaleUpperCase("tr-TR") ?? "?"}
-                <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-slate-900 bg-cyan-300 text-[10px] text-slate-950">{item.tur === "mesaj" ? "✉" : "↑"}</span>
+                <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-slate-900 bg-cyan-300 text-[10px] text-slate-950">{item.tur === "mesaj" ? "✉" : item.tur === "cevap" ? "✎" : "↑"}</span>
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm leading-6 text-slate-200"><strong className="font-semibold text-white">{profil?.takma_ad ? `@${profil.takma_ad}` : "Bir kullanıcı"}</strong>{item.tur === "mesaj" ? " sana özel mesaj gönderdi." : " anlatımına faydalı oy verdi."}</span>
+                <span className="block text-sm leading-6 text-slate-200"><strong className="font-semibold text-white">{profil?.takma_ad ? `@${profil.takma_ad}` : "Bir kullanıcı"}</strong>{item.tur === "mesaj" ? " sana özel mesaj gönderdi." : item.tur === "cevap" ? " soruna anlatım yazdı." : " anlatımına faydalı oy verdi."}</span>
                 <time className="mt-1 block text-xs text-slate-500" dateTime={item.olusturma_tarihi}>{new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.olusturma_tarihi))}</time>
               </span>
               {!item.okundu_at && <span aria-label="Okunmadı" className="h-2.5 w-2.5 shrink-0 rounded-full bg-cyan-300" />}
             </Link>
           );
-        }) : <div className="px-6 py-16 text-center"><span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-300/10 text-2xl text-cyan-200" aria-hidden="true">♧</span><h2 className="mt-4 font-semibold">Şimdilik bildirim yok</h2><p className="mt-2 text-sm text-slate-500">Yeni bir mesaj aldığında veya anlatımına oy geldiğinde burada göreceksin.</p></div>}
+        }) : <div className="px-6 py-16 text-center"><span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-300/10 text-2xl text-cyan-200" aria-hidden="true">♧</span><h2 className="mt-4 font-semibold">Şimdilik bildirim yok</h2><p className="mt-2 text-sm text-slate-500">Mesaj, sorunun anlatımı veya faydalı oy geldiğinde burada göreceksin.</p></div>}
       </section>
     </main>
   );
