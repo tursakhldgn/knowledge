@@ -8,7 +8,6 @@ import { supabase } from "@/lib/supabase";
 import { cihazKimliginiSakla, yeniDmKimligiOlustur } from "@/lib/dm-encryption";
 
 const SIMDIKI_YIL = new Date().getFullYear();
-const CIHAZ_KAYIT_ANAHTARI = "knowledge-cihaz-kaydi-v1";
 
 // Supabase returns English messages; show the common ones in Turkish.
 function hataCevir(mesaj: string) {
@@ -58,15 +57,6 @@ export default function Giris() {
     }
     if (!onay) {
       setMesaj("15 yaşından büyük olduğunu onaylamalısın.");
-      return;
-    }
-    try {
-      if (localStorage.getItem(CIHAZ_KAYIT_ANAHTARI)) {
-        setMesaj("Bu cihazdan daha önce hesap oluşturulmuş. Mevcut hesabına giriş yapabilirsin.");
-        return;
-      }
-    } catch {
-      setMesaj("Bu tarayıcı cihaz kayıt bilgisini saklayamıyor. Gizli modu kapatıp tekrar dene.");
       return;
     }
     if (dmKurtarmaParolasi.length < 12) {
@@ -122,7 +112,6 @@ export default function Giris() {
     }
     if (data.user) {
       try {
-        localStorage.setItem(CIHAZ_KAYIT_ANAHTARI, data.user.id);
       } catch {
         setMesaj("Hesap açıldı ancak bu tarayıcı cihaz kayıt bilgisini saklayamadı. Başka hesap açmamak için bu cihazda kayıt sekmesini kullanma.");
       }
@@ -256,7 +245,7 @@ export default function Giris() {
         <Image src="/knowledge-mark.png" alt="Knowledge logosu" width={720} height={508} priority className="mx-auto h-auto w-28" />
         <h1 className="mt-5 text-center text-3xl font-bold">{kayitModu ? "Hesabını oluştur" : "Tekrar hoş geldin"}</h1>
         <p className="mt-2 text-center text-slate-400">{kayitModu ? "Ücretsiz katıl" : "Devam etmek için giriş yap"}</p>
-        {kayitModu && <p className="mt-3 text-center text-xs leading-5 text-slate-400">Erken erişim 100 kişiyle sınırlı. Bu cihazdan yalnızca bir hesap oluşturulabilir.</p>}
+        {kayitModu && <p className="mt-3 text-center text-xs leading-5 text-slate-400">Erken erişim 100 kişiyle sınırlı.</p>}
 
         <form className="mt-9 flex flex-col gap-6 text-sm font-semibold text-slate-300" onSubmit={(e) => { e.preventDefault(); if (kayitModu) void kayitOl(); else void girisYap(); }}>
           <label>E-posta

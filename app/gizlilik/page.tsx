@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-// ⚠️ Yayınlamadan önce bu üç bilgiyi kendi bilgilerinle değiştir.
-const VERI_SORUMLUSU = "[Ömer Turşak]";
-const ILETISIM_EPOSTA = "[otursak19bunu@gmail.com]";
-const SON_GUNCELLEME = "10 Aralık 2026";
+const VERI_SORUMLUSU = "Ömer Turşak";
+const ILETISIM_EPOSTA = "otursak19bunu@gmail.com";
+const SON_GUNCELLEME = "13 Aralık 2026";
 
 export const metadata: Metadata = {
   title: "Gizlilik ve KVKK Aydınlatma Metni | Knowledge",
@@ -37,20 +36,21 @@ export default function GizlilikSayfasi() {
 
       <Bolum baslik="2. Hangi verileri işliyoruz?">
         <ul className="list-disc space-y-2 pl-5">
-          <li><strong>Hesap bilgileri:</strong> e-posta adresin, şifren (yalnızca şifrelenmiş/özetlenmiş hâliyle saklanır, biz göremeyiz), doğum yılın ve 15 yaşından büyük olduğuna dair onayın.</li>
+          <li><strong>Hesap bilgileri:</strong> e-posta adresin, şifren (yalnızca şifrelenmiş/özetlenmiş hâliyle saklanır, biz göremeyiz), doğum yılın ve 15 yaşından büyük olduğuna dair onayın. Google veya Apple ile giriş yaparsan bu hizmetten e-posta adresin, hesap kimliğin ve paylaştığı ölçüde adın ile profil fotoğrafı bağlantın alınır; Google ya da Apple şifreni görmeyiz.</li>
           <li><strong>Profil bilgileri:</strong> adın, kullanıcı adın, biyografin ve profil fotoğrafın (eklediysen).</li>
-          <li><strong>Paylaştığın içerikler:</strong> soruların, anlatımların, verdiğin oylar, kaydettiğin sorular (yalnızca sen görürsün), takip ettiğin kişiler, gönderdiğin şikâyetler ve geri bildirimler.</li>
-          <li><strong>Özel mesajlar:</strong> mesajlarının içeriği uçtan uca şifrelenir; sunucularımızda yalnızca okunamaz (şifreli) hâli tutulur ve biz içeriğini göremeyiz. Mesajın kime ve ne zaman gönderildiği, okunma zamanı, engelleme kayıtları ile şifreleme için gereken açık anahtarın ve kurtarma parolanla kilitlenmiş anahtar yedeğin saklanır.</li>
-          <li><strong>KAI Koç:</strong> KAI Koç’a yazdığın soru metni ve yüklediğin soru fotoğrafı, cevap üretilebilmesi için yapay zekâ hizmet sağlayıcımıza gönderilir. Bu içerikleri kendi sunucularımızda saklamayız; yalnızca kullanım sınırını uygulamak için isteği ne zaman gönderdiğin kaydedilir.</li>
+          <li><strong>Paylaştığın içerikler:</strong> soruların, anlatımların, verdiğin oylar, kaydettiğin sorular (yalnızca sen görürsün), takip ettiğin kişiler, gönderdiğin şikâyetler, itirazlar ve geri bildirimler ile engellediğin kullanıcılar.</li>
+          <li><strong>Özel mesajlar:</strong> mesajlarının içeriği uçtan uca şifrelenir; sunucularımızda yalnızca okunamaz (şifreli) hâli tutulur ve biz içeriğini göremeyiz. Tek istisna, bir mesajı şikâyet etmendir: o mesajın okunabilir metni incelenmek üzere yöneticiye iletilir ve şikâyet kaydında saklanır. Mesajın kime ve ne zaman gönderildiği, okunma zamanı, engelleme kayıtları ile şifreleme için gereken açık anahtarın ve kurtarma parolanla kilitlenmiş anahtar yedeğin saklanır.</li>
+          <li><strong>KAI Koç:</strong> yazdığın soru metni ve yüklediğin soru fotoğrafı, cevap üretilebilmesi için Google’ın Gemini yapay zekâ hizmetine gönderilir. Bu içerikleri kendi sunucularımızda saklamayız; yalnızca kullanım sınırını uygulamak için istek zamanını kaydederiz.</li>
+          <li><strong>Video notları:</strong> verdiğin YouTube bağlantısı ile seçtiğin ders ve seviye Gemini’ye gönderilir. Oluşan özet, notlar ve test, video bağlantısıyla birlikte yalnızca senin görebileceğin kaynak kitaplığında saklanır.</li>
           <li><strong>Kullanım bilgileri:</strong> bildirimlerin, çevrimiçi ve “yazıyor” durumu (yalnızca anlık gösterilir, kaydedilmez) ve oturumunu açık tutmak için gereken zorunlu çerezler.</li>
-          <li><strong>Cihazında tutulan bilgiler:</strong> bu cihazdan hesap açıldığını gösteren bir kayıt, görünüm tercihlerin ve mesaj şifreleme anahtarın tarayıcında saklanır; bunlar sunucularımıza gönderilmez.</li>
+          <li><strong>Cihazında tutulan bilgiler:</strong> oturum bilgin, görünüm tercihlerin ve mesaj şifreleme anahtarın tarayıcında saklanır; görünüm tercihlerin ve şifreleme anahtarın sunucularımıza gönderilmez.</li>
         </ul>
       </Bolum>
 
       <Bolum baslik="3. Hangi amaçlarla ve hangi hukuki sebeplerle?">
         <ul className="list-disc space-y-2 pl-5">
           <li>Hesabını oluşturmak, giriş yapmanı sağlamak ve uygulamanın özelliklerini (soru-cevap, oylama, sıralama, mesajlaşma, bildirimler, KAI Koç ile soru çözümü) sunmak: <em>bir sözleşmenin kurulması veya ifasıyla doğrudan ilgili olması</em> (KVKK m. 5/2-c).</li>
-          <li>Uygulamanın 15 yaş ve üzeri kullanıcılara açık olmasını sağlamak, KAI Koç kullanımını sınırlamak, aynı kişinin çok sayıda hesap açmasını önlemek, şikâyetleri incelemek ve topluluğu kötüye kullanıma karşı korumak: <em>meşru menfaatimiz</em> (KVKK m. 5/2-f).</li>
+          <li>Uygulamanın 15 yaş ve üzeri kullanıcılara açık olmasını sağlamak, KAI Koç kullanımını sınırlamak, erken erişim kullanıcı sınırını uygulamak, şikâyetleri incelemek ve topluluğu kötüye kullanıma karşı korumak: <em>meşru menfaatimiz</em> (KVKK m. 5/2-f).</li>
           <li>Hukuki bir uyuşmazlıkta hakkımızı kullanmak veya korumak: <em>bir hakkın tesisi, kullanılması veya korunması</em> (KVKK m. 5/2-e).</li>
           <li>Yasal bir talep ya da yükümlülük olduğunda yetkili kurumlara bilgi vermek: <em>hukuki yükümlülüğün yerine getirilmesi</em> (KVKK m. 5/2-ç).</li>
         </ul>
@@ -64,13 +64,15 @@ export default function GizlilikSayfasi() {
       <Bolum baslik="5. Verilerini kimlerle paylaşıyoruz?">
         <p>Verilerini satmıyoruz ve reklam amacıyla kimseyle paylaşmıyoruz.</p>
         <p><strong>Diğer kullanıcılar:</strong> kullanıcı adın, adın, profil fotoğrafın, biyografin, soruların, anlatımların ve aldığın oylar uygulamadaki diğer kullanıcılara görünür. E-posta adresin ve doğum yılın kimseye gösterilmez.</p>
-        <p><strong>Hizmet sağlayıcılar:</strong> uygulamayı çalıştırmak için altyapı hizmeti aldığımız şirketler verilerini bizim adımıza işler: Supabase (veritabanı, giriş sistemi, dosya depolama ve hesap e-postaları), Vercel (uygulamanın yayınlanması) ve OpenAI (KAI Koç’a gönderdiğin soruların yanıtlanması). OpenAI’ın sunucuları ABD’dedir; diğer şirketlerin sunucuları yurt dışında bulunabilir.</p>
+        <p><strong>Yönetici:</strong> topluluğu korumak için şikâyet edilen içerikleri ve itirazları inceler; içeriği kaldırabilir, hesabı askıya alabilir veya silebilir.</p>
+        <p><strong>Hizmet sağlayıcılar:</strong> Supabase (veritabanı, giriş sistemi, dosya depolama ve hesap e-postaları), Vercel (uygulamanın yayınlanması) ve Google (KAI Koç ve video notları için Gemini; tercih edersen Google ile giriş). Apple ile girişi tercih edersen Apple. Bu şirketlerin sunucuları yurt dışında bulunabilir.</p>
+        <p><strong>Yapay zekâ verileri:</strong> Gemini’nin ücretsiz kullanımında Google, gönderilen içerikleri ve yanıtları ürünlerini geliştirmek için kullanabilir ve insan incelemeciler bunları görebilir. KAI Koç’a ve video notlarına kişisel, özel veya gizli bilgi girme.</p>
         <p><strong>Yurt dışına aktarım:</strong> bu nedenle verilerin yurt dışına aktarılmaktadır. Bu aktarım KVKK m. 9 kapsamında, Kişisel Verileri Koruma Kurulu tarafından ilan edilen standart sözleşmeler yoluyla sağlanan uygun güvencelere dayanılarak yapılır.</p>
         <p><strong>Yetkili kurumlar:</strong> yalnızca kanunen zorunlu olduğunda, yetkili kamu kurum ve kuruluşlarıyla paylaşılır.</p>
       </Bolum>
 
       <Bolum baslik="6. Ne kadar süre saklıyoruz?">
-        <p>Verilerin hesabın açık olduğu sürece saklanır. Bir içeriği sildiğinde o içerik hemen kaldırılır. Hesabını <Link href="/ayarlar/hesap-sil" className="text-cyan-300 underline">Hesabı sil</Link> sayfasından sildiğinde profilin, içeriklerin, mesajların ve diğer tüm hesap verilerin kalıcı olarak silinir. Altyapı sağlayıcısının teknik yedeklerinde bulunan kopyalar, yedekleme döngüsü sonunda kendiliğinden silinir.</p>
+        <p>Verilerin hesabın açık olduğu sürece saklanır. Bir içeriği sildiğinde o içerik hemen kaldırılır. Hesabını <Link href="/ayarlar/hesap-sil" className="text-cyan-300 underline">Hesabı sil</Link> sayfasından sildiğinde profilin, içeriklerin, mesajların ve diğer tüm hesap verilerin kalıcı olarak silinir. Yönetici bir hesabı silerse, silme nedeni ve hesabın teknik kimlik numarası denetim kaydında tutulmaya devam eder. Altyapı sağlayıcısının teknik yedeklerinde bulunan kopyalar, yedekleme döngüsü sonunda kendiliğinden silinir.</p>
       </Bolum>
 
       <Bolum baslik="7. Verilerini nasıl koruyoruz?">
