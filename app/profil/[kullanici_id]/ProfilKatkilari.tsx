@@ -40,6 +40,8 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
   const [itibar, setItibar] = useState<AnlatimItibari | null>(null);
   const [takipEdiyor, setTakipEdiyor] = useState(false);
   const [takipIslemi, setTakipIslemi] = useState(false);
+  const [engelli, setEngelli] = useState(false);
+  const [engelIslemi, setEngelIslemi] = useState(false);
   const [qrAcik, setQrAcik] = useState(false);
   const [aktifSekme, setAktifSekme] = useState<Sekme>("anlatimlar");
   const [yukleniyor, setYukleniyor] = useState(true);
@@ -52,6 +54,8 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
       if (!oturum.user) { router.replace("/giris"); return; }
       const uid = oturum.user.id;
       setBenimId(uid);
+      const engel = await supabase.from("dm_engellemeleri").select("engellenen_id").eq("engelleyen_id", uid).eq("engellenen_id", kullaniciId).maybeSingle();
+      if (aktif) setEngelli(!!engel.data);
       const [profilSonucu, soruSonucu, anlatimSonucu, takipciler, takipEdilenler, benimTakibim, itibarSonucu] = await Promise.all([
         supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url, biyografi, ad").eq("kullanici_id", kullaniciId).maybeSingle(),
         supabase.from("sorular").select("id, ders, konu, baslik, aciklama, olusturma_tarihi", { count: "exact" }).eq("kullanici_id", kullaniciId).order("olusturma_tarihi", { ascending: false }).limit(100),
@@ -92,6 +96,19 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
     setTakipIslemi(false);
   }
 
+  async function engelDegistir() {
+    if (!benimId || benimId === kullaniciId || engelIslemi) return;
+    if (!engelli && !window.confirm("Bu kullanıcının soruları, anlatımları ve mesajları sana görünmeyecek. Engellensin mi?")) return;
+    setEngelIslemi(true);
+    setHata("");
+    const sonuc = engelli
+      ? await supabase.from("dm_engellemeleri").delete().eq("engelleyen_id", benimId).eq("engellenen_id", kullaniciId)
+      : await supabase.from("dm_engellemeleri").insert({ engelleyen_id: benimId, engellenen_id: kullaniciId });
+    if (sonuc.error) setHata("Engelleme işlemi yapılamadı. Biraz sonra tekrar dene.");
+    else setEngelli(!engelli);
+    setEngelIslemi(false);
+  }
+
   const profilUrl = typeof window === "undefined" ? "" : `${window.location.origin}/profil/${kullaniciId}`;
 
   function sekmeyeGit(sekme: Sekme) {
@@ -128,9 +145,11 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
         </> : <>
           <button disabled={takipIslemi} onClick={() => void takipDegistir()} className={`min-h-10 rounded-lg px-3 text-sm font-semibold ${takipEdiyor ? "bg-white/10 text-white" : "bg-blue-600 text-on-accent"}`}>{takipEdiyor ? "Takip ediliyor" : "Takip et"}</button>
           <Link href={`/mesajlar?kullanici=${profil.kullanici_id}`} className="flex min-h-10 items-center justify-center rounded-lg bg-white/10 px-3 text-sm font-semibold text-white">Mesaj</Link>
+          <button type="button" disabled={engelIslemi} onClick={() => void engelDegistir()} className="min-h-10 px-3 text-sm font-semibold text-slate-400 hover:text-orange-400 disabled:opacity-60">{engelli ? "Engeli kaldır" : "Engelle"}</button>
         </>}
       </div>
 
+      {engelli ? <p className="px-4 py-10 text-center text-sm text-slate-400">Bu kullanıcıyı engelledin. İçerikleri gizli.</p> : <>
       <div role="tablist" aria-label="Profil içerikleri" className="grid grid-cols-3 border-y border-white/10">
         <button role="tab" aria-selected={aktifSekme === "anlatimlar"} onClick={() => sekmeyeGit("anlatimlar")} className={`min-h-12 border-b-2 text-sm font-semibold ${aktifSekme === "anlatimlar" ? "border-blue-400 text-blue-300" : "border-transparent text-slate-500"}`}>Anlatımlar</button>
         <button role="tab" aria-selected={aktifSekme === "sorular"} onClick={() => sekmeyeGit("sorular")} className={`min-h-12 border-b-2 text-sm font-semibold ${aktifSekme === "sorular" ? "border-blue-400 text-blue-300" : "border-transparent text-slate-500"}`}>Sorular</button>
@@ -147,6 +166,7 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
           <RozetlerBolumu itibar={itibar} kendiProfilim={benimProfilim} />
         </section>
       </div>
+      </>}
       {hata && <p role="alert" className="mt-4 text-sm text-rose-300">{hata}</p>}
       {qrAcik && <div role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setQrAcik(false); }} className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4">
         <section role="dialog" aria-modal="true" aria-labelledby="profil-qr-baslik" className="w-full max-w-sm rounded-3xl border border-white/10 bg-slate-900 p-6 text-center shadow-2xl">

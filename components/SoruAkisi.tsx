@@ -133,7 +133,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
       return;
     }
     const gelen = (s.data ?? []) as Soru[];
-    const liste = gelen.slice(0, q.adet);
+    let liste = gelen.slice(0, q.adet);
 
     // A shared link may point at a question that is not on the first page.
     const filtresiz = !q.filtreDers && !q.filtreKonu && !gun && q.filtreDurum === "hepsi" && !q.arama.trim();
@@ -148,6 +148,11 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
       const { data } = await supabase.from("sorular").select("*").eq("id", hedefSoruId).maybeSingle();
       if (data) liste.unshift(data as Soru);
     }
+
+    // Blocked authors: akis_sorulari skips them, this covers shared links and answers.
+    const engelSonucu = await supabase.from("dm_engellemeleri").select("engellenen_id");
+    const engelliler = new Set((engelSonucu.data ?? []).map((x) => x.engellenen_id as string));
+    liste = liste.filter((x) => !engelliler.has(x.kullanici_id));
 
     const soruIdleri = liste.map((x) => x.id);
     const [a, k] = await Promise.all([
@@ -185,7 +190,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
 
     setSorular(liste);
     setDahaVar(gelen.length > q.adet);
-    if (a.data) setAnlatimlar(a.data);
+    if (a.data) setAnlatimlar(a.data.filter((x) => !engelliler.has(x.kullanici_id)));
     if (o.data) setOylar(o.data);
     if (r.data) setItibarlar(Object.fromEntries(r.data.map((item) => [item.kullanici_id, item])));
     if (p.data) setProfiller(Object.fromEntries(p.data.map((x) => [x.kullanici_id, x])));
