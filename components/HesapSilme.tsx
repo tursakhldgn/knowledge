@@ -17,6 +17,9 @@ export default function HesapSilme() {
   const [onay, setOnay] = useState("");
   const [mesaj, setMesaj] = useState("");
   const [islemde, setIslemde] = useState(false);
+  // Google/Apple accounts have no password; a recent sign-in is asked for instead.
+  const [sosyal, setSosyal] = useState(false);
+  const [sonGiris, setSonGiris] = useState("");
 
   useEffect(() => {
     void (async () => {
@@ -24,6 +27,8 @@ export default function HesapSilme() {
       if (!data.user) { router.replace("/giris"); return; }
       setUserId(data.user.id);
       setEmail(data.user.email ?? "");
+      setSosyal(["google", "apple"].includes(data.user.app_metadata.provider ?? ""));
+      setSonGiris(data.user.last_sign_in_at ?? "");
     })();
   }, [router]);
 
@@ -31,12 +36,18 @@ export default function HesapSilme() {
 
   async function sil(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!userId || !email || !onayDogru || islemde) return;
+    if (!userId || (!sosyal && !email) || !onayDogru || islemde) return;
     setIslemde(true); setMesaj("");
     try {
       // Re-check the password so an unlocked phone alone can't delete the account.
-      const { error: girisHata } = await supabase.auth.signInWithPassword({ email, password: sifre });
-      if (girisHata) throw new Error("Şifre yanlış. Lütfen tekrar dene.");
+      if (sosyal) {
+        if (Date.now() - Date.parse(sonGiris) > 10 * 60 * 1000) {
+          throw new Error("Güvenlik için çıkış yapıp tekrar giriş yap, sonra 10 dakika içinde hesabını sil.");
+        }
+      } else {
+        const { error: girisHata } = await supabase.auth.signInWithPassword({ email, password: sifre });
+        if (girisHata) throw new Error("Şifre yanlış. Lütfen tekrar dene.");
+      }
 
       // Storage files can't be removed from SQL, so delete avatars here first.
       const { data: dosyalar } = await supabase.storage.from("avatarlar").list(userId, { limit: 1000 });
@@ -45,7 +56,7 @@ export default function HesapSilme() {
       }
 
       const { error } = await supabase.rpc("hesabimi_sil");
-      if (error) throw new Error("Hesap silinemedi: " + error.message);
+      if (error) throw new Error("Hesap silinemedi. Biraz sonra tekrar dene.");
 
       try { await cihazKimliginiSil(userId); } catch { /* key may not exist on this device */ }
       try {
@@ -77,13 +88,13 @@ export default function HesapSilme() {
       <li>Uçtan uca şifreleme anahtarların</li>
     </ul>
     <form onSubmit={sil} className="mt-6 grid gap-4 rounded-2xl border border-red-500/30 bg-red-950/20 p-5">
-      <label className="text-sm">Şifren
+      {!sosyal && <label className="text-sm">Şifren
         <input type="password" required autoComplete="current-password" value={sifre} onChange={e => setSifre(e.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3" />
-      </label>
+      </label>}
       <label className="text-sm">Onaylamak için <strong className="text-red-300">{ONAY_METNI}</strong> yaz
         <input type="text" required autoComplete="off" value={onay} onChange={e => setOnay(e.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3" />
       </label>
-      <button disabled={islemde || !sifre || !onayDogru} className="min-h-11 rounded-xl bg-red-600 px-4 font-semibold text-on-accent disabled:opacity-50">
+      <button disabled={islemde || (!sosyal && !sifre) || !onayDogru} className="min-h-11 rounded-xl bg-red-600 px-4 font-semibold text-on-accent disabled:opacity-50">
         {islemde ? "Siliniyor…" : "Hesabımı kalıcı olarak sil"}
       </button>
       {mesaj && <p role="alert" className="text-sm text-amber-200">{mesaj}</p>}

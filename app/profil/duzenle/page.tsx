@@ -72,6 +72,7 @@ export default function Profil() {
   const [mesaj, setMesaj] = useState("");
   const [kaydediliyor, setKaydediliyor] = useState(false);
   const [fotografIsleniyor, setFotografIsleniyor] = useState(false);
+  const [yuklendi, setYuklendi] = useState(false);
 
   useEffect(() => {
     async function basla() {
@@ -81,11 +82,17 @@ export default function Profil() {
         return;
       }
       setUserId(data.user.id);
-      const { data: p } = await supabase
+      const { data: p, error: okumaHata } = await supabase
         .from("profiller")
         .select("takma_ad, ad, biyografi, avatar_url, dogum_yili, yas_onayi")
         .eq("kullanici_id", data.user.id)
         .maybeSingle();
+      // Saving an empty form after a failed read would wipe the profile.
+      if (okumaHata) {
+        setMesaj("Profilin yüklenemedi. Sayfayı yenileyip tekrar dene.");
+        return;
+      }
+      setYuklendi(true);
       if (p) {
         setAd(p.ad ?? "");
         setTakmaAd(p.takma_ad ?? "");
@@ -135,7 +142,7 @@ export default function Profil() {
 
   async function kaydet() {
     setMesaj("");
-    if (!userId) {
+    if (!userId || !yuklendi) {
       setMesaj("Oturum bilgisi yüklenemedi. Sayfayı yenileyip tekrar dene.");
       return;
     }
@@ -161,7 +168,7 @@ export default function Profil() {
         .from("avatarlar")
         .upload(yol, dosya, { contentType: "image/webp" });
       if (yuklemeHata) {
-        setMesaj("Fotoğraf yüklenemedi: " + yuklemeHata.message);
+        setMesaj("Fotoğraf yüklenemedi. Biraz sonra tekrar dene.");
         setKaydediliyor(false);
         return;
       }
@@ -186,9 +193,7 @@ export default function Profil() {
       setMesaj(
         error.code === "23505"
           ? "Bu kullanıcı adı alınmış, başka bir tane dene."
-          : error.code === "42501"
-            ? "Supabase tablo yetkisi eksik. SQL Editor'da profiller tablosu için SELECT, INSERT ve UPDATE izni ver."
-            : "Hata: " + error.message
+          : "Profil kaydedilemedi. Biraz sonra tekrar dene."
       );
       return;
     }
