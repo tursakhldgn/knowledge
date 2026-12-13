@@ -27,7 +27,7 @@ export default function SifrelemeAyarlari() {
         supabase.from("dm_anahtar_yedekleri").select("tuz, iv, sifreli_ozel_anahtar").eq("kullanici_id", uid).maybeSingle(),
       ]);
       if (!aktif) return;
-      if (publicResult.error || backupResult.error) { setDurum("hata"); setMesaj("Şifreleme ayarları yüklenemedi. Gerekli Supabase SQL migration'larının çalıştırıldığını kontrol et."); return; }
+      if (publicResult.error || backupResult.error) { setDurum("hata"); setMesaj("Şifreleme ayarları yüklenemedi. Biraz sonra tekrar dene."); return; }
       if (!publicResult.data && !backupResult.data) { setDurum("kurulum"); return; }
       if (!publicResult.data || !backupResult.data) { setDurum("hata"); setMesaj("Şifreleme anahtar kaydı eksik. Destek için site yöneticisine bildir."); return; }
       try {

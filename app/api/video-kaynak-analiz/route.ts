@@ -91,7 +91,7 @@ export async function POST(request: Request) {
   if (hakHatasi) {
     if (hakHatasi.message.includes("VIDEO_SAATLIK_LIMIT")) return hata("Saatte en fazla 2 video analiz edebilirsin.", 429);
     if (hakHatasi.message.includes("VIDEO_GUNLUK_LIMIT")) return hata("Günlük 3 video analiz hakkını kullandın. Yarın yeniden deneyebilirsin.", 429);
-    return hata("Video analiz hakkı kontrol edilemedi. Migration'ın çalıştırıldığını kontrol et.", 503);
+    return hata("Video analizi şu anda kullanılamıyor. Biraz sonra tekrar dene.", 503);
   }
 
   const seviyeAdi: Record<string, string> = {

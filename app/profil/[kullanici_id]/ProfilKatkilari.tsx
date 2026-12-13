@@ -62,7 +62,7 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
         supabase.from("profil_anlatim_itibari").select("anlatim_sayisi, oy_sayisi, faydali_sayisi, yetersiz_sayisi, yanlis_sayisi, guven_yuzdesi, rozet, olumsuz_rozet, rozet_seviyesi, askidaki_rozet, son_donem_oy, son_donem_guven_yuzdesi").eq("kullanici_id", kullaniciId).maybeSingle(),
       ]);
       if (!aktif) return;
-      if (profilSonucu.error || soruSonucu.error || anlatimSonucu.error) { setHata("Profil yüklenemedi. Gerekli veritabanı migration'larının çalıştırıldığını kontrol et."); setYukleniyor(false); return; }
+      if (profilSonucu.error || soruSonucu.error || anlatimSonucu.error) { setHata("Profil yüklenemedi. Biraz sonra tekrar dene."); setYukleniyor(false); return; }
       if (!profilSonucu.data) { setHata("Bu kullanıcı profili bulunamadı."); setYukleniyor(false); return; }
       setProfil(profilSonucu.data as Profil);
       setSorular((soruSonucu.data ?? []) as Soru[]);
@@ -88,7 +88,7 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
     const sonuc = onceki
       ? await supabase.from("profil_takipleri").delete().eq("takip_eden_id", benimId).eq("takip_edilen_id", kullaniciId)
       : await supabase.from("profil_takipleri").insert({ takip_eden_id: benimId, takip_edilen_id: kullaniciId });
-    if (sonuc.error) { setTakipEdiyor(onceki); setTakipciSayisi((n) => n + (onceki ? 1 : -1)); setHata("Takip işlemi kaydedilemedi. Migration'ın uygulanmış olduğunu kontrol et."); }
+    if (sonuc.error) { setTakipEdiyor(onceki); setTakipciSayisi((n) => n + (onceki ? 1 : -1)); setHata("Takip işlemi kaydedilemedi. Biraz sonra tekrar dene."); }
     setTakipIslemi(false);
   }
 

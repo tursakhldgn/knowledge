@@ -172,7 +172,7 @@ export default function Mesajlar() {
             ? "Titreşim göndermeden önce bu kişiyle en az bir mesajlaşma başlat."
             : mesaj.includes("ENGEL_VAR")
               ? "Engel bulunan sohbetlerde titreşim gönderilemez."
-              : "Titreşim gönderilemedi. Yeni DM SQL migration'ının çalıştırıldığını kontrol et.");
+              : "Titreşim gönderilemedi. Biraz sonra tekrar dene.");
       return;
     }
     titretmeSonGonderimRef.current[secilenKisi.kullanici_id] = simdi;

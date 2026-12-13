@@ -86,7 +86,7 @@ export default function VideoNotlariPage() {
         quiz: sonuc.analiz.quiz,
       }).select("*").single();
       if (kayitHatasi) {
-        setMesaj("Analiz hazır; kaynak kitaplığına kaydedilemedi. Supabase'de video kaynakları migration'ını çalıştır.");
+        setMesaj("Analiz hazır ama kaynak kitaplığına kaydedilemedi.");
         setMesajHata(true);
       } else {
         setKayitlar((mevcut) => [yeniKayit as VideoKaydi, ...mevcut].slice(0, 30));

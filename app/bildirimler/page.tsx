@@ -93,9 +93,8 @@ export default function Bildirimler() {
     const okunmamislar = bildirimler.filter((item) => !item.okundu_at);
     if (!okunmamislar.length) return;
     const zaman = new Date().toISOString();
-    const ids = okunmamislar.map((item) => item.id);
-    setBildirimler((onceki) => onceki.map((item) => ids.includes(item.id) ? { ...item, okundu_at: zaman } : item));
-    const { error } = await supabase.from("bildirimler").update({ okundu_at: zaman }).in("id", ids);
+    setBildirimler((onceki) => onceki.map((item) => item.okundu_at ? item : { ...item, okundu_at: zaman }));
+    const { error } = await supabase.from("bildirimler").update({ okundu_at: zaman }).is("okundu_at", null);
     if (error) {
       setHata("Bildirimler okundu olarak işaretlenemedi.");
       void getir();

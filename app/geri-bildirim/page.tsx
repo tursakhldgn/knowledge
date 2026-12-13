@@ -38,7 +38,7 @@ export default function GeriBildirim() {
 
       if (error) {
         setDurum(error.message.includes("beta_geri_bildirimleri")
-          ? "Geri bildirim sistemi henüz etkinleştirilmemiş. Supabase SQL Editor'da erken erişim migration'ının çalıştırılması gerekiyor."
+          ? "Geri bildirim şu anda gönderilemiyor. Biraz sonra tekrar dene."
           : "Gönderilemedi. Oturumunu ve internet bağlantını kontrol edip tekrar dene.");
         return;
       }

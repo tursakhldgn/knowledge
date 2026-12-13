@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     if (hakHatasi.message.includes("KAI_SAATLIK_LIMIT")) return hata(`Saatte en fazla ${SAATLIK_LIMIT} soru çözdürebilirsin. Biraz sonra tekrar dene.`, 429);
     if (hakHatasi.message.includes("KAI_GUNLUK_LIMIT")) return hata(`Günlük ${GUNLUK_LIMIT} soru hakkını doldurdun. Yarın tekrar gel.`, 429);
     console.error("[KAI Koç] Kullanım kotası Supabase RPC hatası:", hakHatasi.message);
-    return hata("KAI Koç kullanım kotası Supabase'den alınamadı. `202612100003_kai_koc_kullanim.sql` ve `202612100004_kai_koc_limit_guvenligi.sql` migration'larını sırayla kontrol et.", 503);
+    return hata("KAI Koç şu anda kullanılamıyor. Biraz sonra tekrar dene.", 503);
   }
 
   const icerik: Array<Record<string, unknown>> = [];
