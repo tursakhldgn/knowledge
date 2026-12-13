@@ -419,7 +419,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
         sebep: aciklama ? `${sikayetSebebi}: ${aciklama}` : sikayetSebebi,
         ...(sikayetHedef.tur === "soru" ? { soru_id: sikayetHedef.id } : { anlatim_id: sikayetHedef.id }),
       });
-      if (error) bildir("Şikâyet gönderilemedi. Oturumunu ve SQL ayarlarını kontrol edip tekrar dene.");
+      if (error) bildir("Şikâyet gönderilemedi. Biraz sonra tekrar dene.");
       else { setSikayetHedef(null); bildir("Şikâyetin yönetici incelemesine gönderildi.", "bilgi"); }
     });
   }

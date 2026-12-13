@@ -227,7 +227,7 @@ export default function Mesajlar() {
         supabase.from("dm_acik_anahtarlar").select("acik_anahtar").eq("kullanici_id", uid).maybeSingle(),
         supabase.from("dm_anahtar_yedekleri").select("tuz, iv, sifreli_ozel_anahtar").eq("kullanici_id", uid).maybeSingle(),
       ]);
-      if (publicResult.error || backupResult.error) throw new Error("Uçtan uca şifreleme için yeni Supabase SQL dosyasını çalıştır.");
+      if (publicResult.error || backupResult.error) throw new Error("Şifreleme ayarları yüklenemedi. Biraz sonra tekrar dene.");
       if (!publicResult.data && !backupResult.data) {
         dmKimligiRef.current = null;
         setSifrelemeDurumu("kurulum");
@@ -275,7 +275,7 @@ export default function Mesajlar() {
       ]);
       if (!aktif) return;
       if (kisilerSonucu.error || mesajlarSonucu.error) {
-        setHata("Mesajlar yüklenemedi. Veritabanı ayarlarını kontrol edip tekrar dene.");
+        setHata("Mesajlar yüklenemedi. Biraz sonra tekrar dene.");
         setYukleniyor(false);
         return;
       }
@@ -309,14 +309,14 @@ export default function Mesajlar() {
         .from("mesajlar")
         .select("id, gonderen_id, alici_id, icerik, olusturma_tarihi, okundu_at")
         .or(`and(gonderen_id.eq.${uid},alici_id.eq.${digerId}),and(gonderen_id.eq.${digerId},alici_id.eq.${uid})`)
-        .order("olusturma_tarihi", { ascending: true })
+        .order("olusturma_tarihi", { ascending: false })
         .limit(200);
       if (!aktif || aktifSohbetRef.current !== digerId) return;
       if (mesajHatasi) {
         setHata("Bu sohbet yüklenemedi. Tekrar dene.");
         return;
       }
-      setAktifMesajlar(await mesajlariCoz(data ?? [], uid, digerId, dmKimligiRef.current, karsiAnahtarRef.current));
+      setAktifMesajlar(await mesajlariCoz((data ?? []).reverse(), uid, digerId, dmKimligiRef.current, karsiAnahtarRef.current));
       void okunmayanlariIsaretle(digerId, uid);
     }
 
@@ -360,6 +360,7 @@ export default function Mesajlar() {
     setSecilenId(kisi.kullanici_id);
     aktifSohbetRef.current = kisi.kullanici_id;
     setArama("");
+    setTaslak("");
     setHata("");
     setTitretmeSonuc("");
     setKarsiYaziyor(false);
@@ -391,7 +392,7 @@ export default function Mesajlar() {
     if (publicKeyError) {
       setKarsiAnahtar("");
       karsiAnahtarRef.current = "";
-      setSifrelemeHatasi("Şifreleme anahtarları yüklenemedi. Supabase SQL ayarını kontrol et.");
+      setSifrelemeHatasi("Şifreleme anahtarları yüklenemedi. Sohbeti yeniden aç.");
     } else {
       const publicKey = publicKeyData?.acik_anahtar ?? "";
       setKarsiAnahtar(publicKey);
@@ -401,12 +402,12 @@ export default function Mesajlar() {
       .from("mesajlar")
       .select("id, gonderen_id, alici_id, icerik, olusturma_tarihi, okundu_at")
       .or(`and(gonderen_id.eq.${benimId},alici_id.eq.${kisi.kullanici_id}),and(gonderen_id.eq.${kisi.kullanici_id},alici_id.eq.${benimId})`)
-      .order("olusturma_tarihi", { ascending: true })
+      .order("olusturma_tarihi", { ascending: false })
       .limit(200);
     if (aktifSohbetRef.current !== kisi.kullanici_id) return;
-    if (mesajHatasi) setHata("Sohbet açılamadı. Mesajlar tablosu ayarını kontrol et.");
+    if (mesajHatasi) setHata("Sohbet açılamadı. Biraz sonra tekrar dene.");
     else {
-      setAktifMesajlar(await mesajlariCoz(data ?? [], benimId, kisi.kullanici_id, dmKimligiRef.current, karsiAnahtarRef.current));
+      setAktifMesajlar(await mesajlariCoz((data ?? []).reverse(), benimId, kisi.kullanici_id, dmKimligiRef.current, karsiAnahtarRef.current));
       void okunmayanlariIsaretle(kisi.kullanici_id, benimId);
     }
   }, [benimId, okunmayanlariIsaretle]);
@@ -471,15 +472,19 @@ export default function Mesajlar() {
       setHata("Mesaj gönderilemedi. Kullanıcı seni engellemiş olabilir; sohbeti yeniden açıp kontrol et.");
       return;
     }
-    setTaslak("");
+    // The user may have opened another chat while this one was sending.
+    if (aktifSohbetRef.current === secilenKisi.kullanici_id) setTaslak("");
     // Realtime is enabled through the migration; refresh immediately for the sender too.
     const { data } = await supabase
       .from("mesajlar")
       .select("id, gonderen_id, alici_id, icerik, olusturma_tarihi, okundu_at")
       .or(`and(gonderen_id.eq.${benimId},alici_id.eq.${secilenKisi.kullanici_id}),and(gonderen_id.eq.${secilenKisi.kullanici_id},alici_id.eq.${benimId})`)
-      .order("olusturma_tarihi", { ascending: true })
+      .order("olusturma_tarihi", { ascending: false })
       .limit(200);
-    setAktifMesajlar(await mesajlariCoz(data ?? [], benimId, secilenKisi.kullanici_id, dmKimligiRef.current, karsiAnahtarRef.current));
+    if (data && aktifSohbetRef.current === secilenKisi.kullanici_id) {
+      const cozulen = await mesajlariCoz(data.reverse(), benimId, secilenKisi.kullanici_id, dmKimligiRef.current, karsiAnahtarRef.current);
+      if (aktifSohbetRef.current === secilenKisi.kullanici_id) setAktifMesajlar(cozulen);
+    }
     setTumMesajlar((eski) => [
       {
         id: crypto.randomUUID(),
@@ -512,7 +517,7 @@ export default function Mesajlar() {
         });
     setEngelGuncelleniyor(false);
     if (sonuc.error) {
-      setHata("Engelleme işlemi yapılamadı. Supabase güvenlik ayarlarını kontrol et.");
+      setHata("Engelleme işlemi yapılamadı. Biraz sonra tekrar dene.");
       return;
     }
     if (engeliKaldir) {
@@ -548,7 +553,7 @@ export default function Mesajlar() {
     if (error) {
       setSikayetBilgisi(error.code === "23505"
         ? "Bu mesajı daha önce şikâyet ettin."
-        : "Şikâyet gönderilemedi. Supabase SQL ayarının çalıştırıldığını kontrol et.");
+        : "Şikâyet gönderilemedi. Biraz sonra tekrar dene.");
       return;
     }
     setSikayetBilgisi("Şikâyetin moderasyon için iletildi.");

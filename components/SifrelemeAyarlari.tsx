@@ -50,7 +50,7 @@ export default function SifrelemeAyarlari() {
         p_acik_anahtar: kimlik.publicKey, p_tuz: yedek.salt, p_iv: yedek.iv,
         p_sifreli_ozel_anahtar: yedek.encryptedPrivateKey,
       });
-      if (error) throw new Error(error.code === "23505" ? "Bu hesapta bir şifreleme anahtarı zaten var. Kurtarma parolanla açmayı dene." : "Şifreleme anahtarı kaydedilemedi. SQL ayarını kontrol et.");
+      if (error) throw new Error(error.code === "23505" ? "Bu hesapta bir şifreleme anahtarı zaten var. Kurtarma parolanla açmayı dene." : "Şifreleme anahtarı kaydedilemedi. Biraz sonra tekrar dene.");
       await cihazKimliginiSakla(userId, kimlik);
       setDurum("hazir"); setParola(""); setParolaTekrar("");
       setMesaj("Şifreleme bu cihazda hazır. Kurtarma parolanı güvenli bir yere kaydet.");
@@ -67,9 +67,9 @@ export default function SifrelemeAyarlari() {
         supabase.from("dm_acik_anahtarlar").select("acik_anahtar").eq("kullanici_id", userId).single(),
         supabase.from("dm_anahtar_yedekleri").select("tuz, iv, sifreli_ozel_anahtar").eq("kullanici_id", userId).single(),
       ]);
-      if (publicResult.error || backupResult.error || !publicResult.data || !backupResult.data) throw new Error("Şifreleme anahtarı yedeği bulunamadı. Supabase ayarlarını kontrol et.");
+      if (publicResult.error || backupResult.error || !publicResult.data || !backupResult.data) throw new Error("Şifreleme anahtarı yedeği bulunamadı. Biraz sonra tekrar dene.");
       const backup: DmKeyBackup = { salt: backupResult.data.tuz, iv: backupResult.data.iv, encryptedPrivateKey: backupResult.data.sifreli_ozel_anahtar };
-      const kimlik = await dmKimliginiKurtar(parola, backup);
+      const kimlik = await dmKimliginiKurtar(parola, backup).catch(() => { throw new Error("Kurtarma parolası yanlış."); });
       if (kimlik.publicKey !== publicResult.data.acik_anahtar) throw new Error("Bu hesapla eşleşen şifreleme anahtarı açılamadı.");
       await cihazKimliginiSakla(userId, kimlik);
       setDurum("hazir"); setParola(""); setMesaj("Şifreleme bu cihazda açıldı.");
