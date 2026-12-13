@@ -352,3 +352,10 @@ body::before {
   z-index: 60;
   pointer-events: none;
 }
+
+/* iOS PWA: kısa sayfalarda görünüm alanı durum çubuğu kadar kısa kalıyor ve alt menü yukarıda duruyor. */
+@media (display-mode: standalone) {
+  html {
+    min-height: calc(100% + env(safe-area-inset-top, 0px));
+  }
+}
