@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 import Menu from "@/components/Menu";
+import YasKapisi from "@/components/giris/YasKapisi";
 import HesapAskidaKapisi from "@/components/HesapAskidaKapisi";
 
 // latin-ext is needed for Turkish letters (ş, ğ, ı, İ); without it they fall back to another font.
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <Suspense fallback={<main className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-100">Hesap durumu kontrol ediliyor…</main>}>
           <HesapAskidaKapisi>
+            <YasKapisi />
             <Menu />
             {children}
           </HesapAskidaKapisi>

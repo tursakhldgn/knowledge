@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import SosyalGiris from "@/components/giris/SosyalGiris";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase";
 import { cihazKimliginiSakla, yeniDmKimligiOlustur } from "@/lib/dm-encryption";
@@ -280,7 +281,7 @@ export default function Giris() {
           <p className="text-sm font-medium text-cyan-300">Öğrenci topluluğuna hoş geldin</p>
           <h2 className="mt-2 text-3xl font-bold tracking-tight">{kayitModu ? "Hesabını oluştur" : "Kaldığın yerden devam et"}</h2>
           <p className="mt-2 text-sm leading-6 text-slate-400">{kayitModu ? "Ücretsiz katıl, sorularını paylaşmaya başla." : "Sorularına ve topluluğa dönmek için giriş yap."}</p>
-          {kayitModu && <p className="mt-3 rounded-xl border border-cyan-300/15 bg-cyan-300/5 px-3 py-2 text-xs leading-5 text-cyan-100/80">Erken erişim 100 kişiyle sınırlı. Kayıt için gerçek bir e-posta adresi gerekmez; giriş bilgilerini unutma. Bu cihazdan yalnızca bir hesap oluşturulabilir, mevcut hesaplara giriş yapabilirsin.</p>}
+          {kayitModu && <p className="mt-3 rounded-xl border border-cyan-300/15 bg-cyan-300/5 px-3 py-2 text-xs leading-5 text-cyan-100/80">Erken erişim 100 kişiyle sınırlı. Bu cihazdan yalnızca bir hesap oluşturulabilir, mevcut hesaplara giriş yapabilirsin.</p>}
 
           <div className="mt-7 grid grid-cols-2 rounded-xl border border-white/10 bg-slate-950/60 p-1" role="tablist" aria-label="Giriş veya kayıt seç">
             <button type="button" role="tab" aria-selected={!kayitModu} onClick={() => { setAktifSekme("giris"); setMesaj(""); }} className={!kayitModu ? "rounded-lg bg-slate-800 px-3 py-2.5 text-sm font-semibold text-white shadow" : "rounded-lg px-3 py-2.5 text-sm text-slate-400 transition hover:text-white"}>Giriş yap</button>
@@ -327,6 +328,7 @@ export default function Giris() {
               {kayitModu ? (kayitIsleniyor ? "Hesap ve güvenlik hazırlanıyor…" : "Hesap oluştur") : girisIsleniyor ? "Giriş yapılıyor…" : "Giriş yap"} <span aria-hidden="true">✦</span>
             </button>
           </form>
+          <SosyalGiris />
 
           {mesaj && <p role="alert" className="mt-4 rounded-xl border border-rose-300/20 bg-rose-300/10 p-3 text-sm leading-5 text-rose-200">{mesaj}</p>}
           {epostaOnerileri.length > 0 && <div className="mt-2 flex flex-wrap gap-2" aria-label="E-posta önerileri">
