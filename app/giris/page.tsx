@@ -277,7 +277,7 @@ export default function Giris() {
             </label>
             <label className="flex items-center gap-2 font-normal">
               <input type="checkbox" checked={onay} onChange={(e) => setOnay(e.target.checked)} />
-              15 yaşından büyük olduğumu onaylıyorum.
+              15 yaşından büyüğüm; 18 yaşından küçüksem velimin izni var.
             </label>
           </>}
 

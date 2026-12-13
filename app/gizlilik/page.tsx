@@ -40,8 +40,8 @@ export default function GizlilikSayfasi() {
           <li><strong>Profil bilgileri:</strong> adın, kullanıcı adın, biyografin ve profil fotoğrafın (eklediysen).</li>
           <li><strong>Paylaştığın içerikler:</strong> soruların, anlatımların, verdiğin oylar, kaydettiğin sorular (yalnızca sen görürsün), takip ettiğin kişiler, gönderdiğin şikâyetler, itirazlar ve geri bildirimler ile engellediğin kullanıcılar.</li>
           <li><strong>Özel mesajlar:</strong> mesajlarının içeriği uçtan uca şifrelenir; sunucularımızda yalnızca okunamaz (şifreli) hâli tutulur ve biz içeriğini göremeyiz. Tek istisna, bir mesajı şikâyet etmendir: o mesajın okunabilir metni incelenmek üzere yöneticiye iletilir ve şikâyet kaydında saklanır. Mesajın kime ve ne zaman gönderildiği, okunma zamanı, engelleme kayıtları ile şifreleme için gereken açık anahtarın ve kurtarma parolanla kilitlenmiş anahtar yedeğin saklanır.</li>
-          <li><strong>KAI Koç:</strong> yazdığın soru metni ve yüklediğin soru fotoğrafı, cevap üretilebilmesi için Google’ın Gemini yapay zekâ hizmetine gönderilir. Bu içerikleri kendi sunucularımızda saklamayız; yalnızca kullanım sınırını uygulamak için istek zamanını kaydederiz.</li>
-          <li><strong>Video notları:</strong> verdiğin YouTube bağlantısı ile seçtiğin ders ve seviye Gemini’ye gönderilir. Oluşan özet, notlar ve test, video bağlantısıyla birlikte yalnızca senin görebileceğin kaynak kitaplığında saklanır.</li>
+          <li><strong>KAI Koç:</strong> yazdığın soru metni ve yüklediğin soru fotoğrafı, güvenlik denetimi ve cevap üretimi için OpenAI’a gönderilir. Bu içerikleri kendi sunucularımızda saklamayız; yalnızca kullanım sınırını uygulamak için istek zamanını kaydederiz.</li>
+          <li><strong>Abonelik:</strong> paketin ve bitiş tarihi.</li>
           <li><strong>Kullanım bilgileri:</strong> bildirimlerin, çevrimiçi ve “yazıyor” durumu (yalnızca anlık gösterilir, kaydedilmez) ve oturumunu açık tutmak için gereken zorunlu çerezler.</li>
           <li><strong>Cihazında tutulan bilgiler:</strong> oturum bilgin, görünüm tercihlerin ve mesaj şifreleme anahtarın tarayıcında saklanır; görünüm tercihlerin ve şifreleme anahtarın sunucularımıza gönderilmez.</li>
         </ul>
@@ -65,8 +65,8 @@ export default function GizlilikSayfasi() {
         <p>Verilerini satmıyoruz ve reklam amacıyla kimseyle paylaşmıyoruz.</p>
         <p><strong>Diğer kullanıcılar:</strong> kullanıcı adın, adın, profil fotoğrafın, biyografin, soruların, anlatımların ve aldığın oylar uygulamadaki diğer kullanıcılara görünür. E-posta adresin ve doğum yılın kimseye gösterilmez.</p>
         <p><strong>Yönetici:</strong> topluluğu korumak için şikâyet edilen içerikleri ve itirazları inceler; içeriği kaldırabilir, hesabı askıya alabilir veya silebilir.</p>
-        <p><strong>Hizmet sağlayıcılar:</strong> Supabase (veritabanı, giriş sistemi, dosya depolama ve hesap e-postaları), Vercel (uygulamanın yayınlanması) ve Google (KAI Koç ve video notları için Gemini; tercih edersen Google ile giriş). Apple ile girişi tercih edersen Apple. Bu şirketlerin sunucuları yurt dışında bulunabilir.</p>
-        <p><strong>Yapay zekâ verileri:</strong> Gemini’nin ücretsiz kullanımında Google, gönderilen içerikleri ve yanıtları ürünlerini geliştirmek için kullanabilir ve insan incelemeciler bunları görebilir. KAI Koç’a ve video notlarına kişisel, özel veya gizli bilgi girme.</p>
+        <p><strong>Hizmet sağlayıcılar:</strong> Supabase (veritabanı, giriş sistemi, dosya depolama ve hesap e-postaları), Vercel (uygulamanın yayınlanması) ve OpenAI (KAI Koç) ve tercih edersen Google ile giriş için Google. Apple ile girişi tercih edersen Apple. Bu şirketlerin sunucuları yurt dışında bulunabilir.</p>
+        <p><strong>Yapay zekâ verileri:</strong> OpenAI gönderilen içerikleri kendi koşullarına göre işler ve bir süre saklayabilir. KAI Koç’a kişisel, özel veya gizli bilgi girme.</p>
         <p><strong>Yurt dışına aktarım:</strong> bu nedenle verilerin yurt dışına aktarılmaktadır. Bu aktarım KVKK m. 9 kapsamında, Kişisel Verileri Koruma Kurulu tarafından ilan edilen standart sözleşmeler yoluyla sağlanan uygun güvencelere dayanılarak yapılır.</p>
         <p><strong>Yetkili kurumlar:</strong> yalnızca kanunen zorunlu olduğunda, yetkili kamu kurum ve kuruluşlarıyla paylaşılır.</p>
       </Bolum>

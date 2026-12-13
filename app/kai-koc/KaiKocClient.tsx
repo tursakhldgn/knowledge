@@ -232,7 +232,8 @@ export default function KaiKocPage() {
             <Yildiz className="h-14 w-14" />
             <h1 className="mt-6 min-h-[2.5rem] max-w-xl text-3xl font-light leading-tight tracking-tight sm:text-5xl">{karsilama}</h1>
             <p className="mt-4 text-sm text-slate-400">Sorunun fotoğrafını ekle ya da yaz, adım adım çözelim.</p>
-            <Link href="/video-notlari" className="mt-5 rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-white/10">YouTube videosundan özet ve not çıkar</Link>
+            <Link href="/abonelik" className="mt-5 rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold text-slate-200 hover:border-white/30">Paketler</Link>
+            <p className="mt-2 text-xs text-slate-500">KAI bir yapay zekâdır, hata yapabilir.</p>
           </div>
         ) : (
           <div className="flex-1 space-y-8 pb-56 lg:pb-44">

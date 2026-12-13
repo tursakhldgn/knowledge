@@ -63,6 +63,7 @@ const CEVAP_SEMASI = {
 };
 
 export async function POST(request: Request) {
+  if (process.env.VIDEO_NOTLARI_ACIK !== "1") return Response.json({ hata: "Video notları şu anda kapalı." }, { status: 404 });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const geminiKey = process.env.GEMINI_API_KEY;
