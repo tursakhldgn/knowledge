@@ -129,7 +129,7 @@ export default function Menu() {
 
   const girisVar = !!kullaniciId;
   const anaSayfa = pathname === "/" || pathname === "/sorular";
-  const ustCubukGorunur = anaSayfa || pathname === "/profil" || pathname === "/giris";
+  const ustCubukGorunur = anaSayfa || pathname === "/profil";
   const acikTema = pathname !== "/giris";
 
   useEffect(() => {

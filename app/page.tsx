@@ -1,4 +1,5 @@
 import Link from "next/link";
+import OturumKapisi from "@/components/giris/OturumKapisi";
 
 const subjects = [
   { name: "Matematik", detail: "Fonksiyonlar, geometri, problemler", mark: "∑", tone: "from-cyan-400/20 to-sky-500/5" },
@@ -21,6 +22,7 @@ const highlights = [
 
 export default function Home() {
   return (
+    <OturumKapisi>
     <main data-app-theme="light" className="min-h-screen overflow-hidden bg-slate-950 px-4 pb-28 pt-8 text-slate-100 sm:px-6 sm:pt-12">
       <div className="mx-auto w-full max-w-7xl">
         <section className="relative isolate overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-slate-900 via-slate-950 to-cyan-950/60 shadow-2xl shadow-black/30">
@@ -142,5 +144,6 @@ export default function Home() {
         </footer>
       </div>
     </main>
+    </OturumKapisi>
   );
 }
