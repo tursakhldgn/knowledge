@@ -15,6 +15,17 @@ const benefitBadges = [
   "Günlük pratik",
 ];
 
+// Supabase returns English messages; show the common ones in Turkish.
+function hataCevir(mesaj: string) {
+  if (/invalid login credentials/i.test(mesaj)) return "E-posta veya şifre hatalı.";
+  if (/email not confirmed/i.test(mesaj)) return "E-posta adresin henüz onaylanmamış. Gelen kutunu kontrol et.";
+  if (/rate limit|too many|security purposes/i.test(mesaj)) return "Çok fazla deneme yaptın. Biraz bekleyip tekrar dene.";
+  if (/password/i.test(mesaj)) return "Şifre kabul edilmedi. Daha uzun ve tahmin edilmesi zor bir şifre dene.";
+  if (/fetch|network/i.test(mesaj)) return "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.";
+  if (/email/i.test(mesaj)) return "E-posta adresi kabul edilmedi. Adresi kontrol et.";
+  return "İşlem tamamlanamadı. Biraz sonra tekrar dene.";
+}
+
 export default function Giris() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -28,6 +39,7 @@ export default function Giris() {
   const [epostaOnerileri, setEpostaOnerileri] = useState<string[]>([]);
   const [aktifSekme, setAktifSekme] = useState<"giris" | "kayit">("giris");
   const [kayitIsleniyor, setKayitIsleniyor] = useState(false);
+  const [girisIsleniyor, setGirisIsleniyor] = useState(false);
 
   function epostaOnerileriniHazirla(adres: string) {
     const [kullanici, alan] = adres.trim().toLowerCase().split("@");
@@ -40,7 +52,7 @@ export default function Giris() {
     if (kayitIsleniyor) return;
     setMesaj("");
     const yil = Number(dogumYili);
-    if (!yil || yil < 1990 || yil > SIMDIKI_YIL) {
+    if (!yil || yil < 1900 || yil > SIMDIKI_YIL) {
       setMesaj("Geçerli bir doğum yılı yaz.");
       return;
     }
@@ -101,7 +113,7 @@ export default function Giris() {
       } else {
         setMesaj(halaAcik === false
           ? "100 kişilik erken erişim kontenjanı doldu. İlgin için teşekkürler!"
-          : error.message);
+          : hataCevir(error.message));
       }
       setKayitIsleniyor(false);
       return;
@@ -131,7 +143,7 @@ export default function Giris() {
           { onConflict: "kullanici_id" }
         );
       if (profilHata) {
-        setMesaj("Profil kaydedilemedi: " + profilHata.message);
+        setMesaj("Hesabın açıldı ama profil kaydedilemedi. Giriş yapıp tekrar dene.");
         setKayitIsleniyor(false);
         return;
       }
@@ -155,7 +167,7 @@ export default function Giris() {
       setKayitIsleniyor(false);
       router.push("/profil");
     } else {
-      setMesaj("Kayıt oldun! E-postanı onayla, sonra giriş yap. E-posta onayı açık olduğunda DM şifreleme anahtarı ilk girişte bir kez kurulur.");
+      setMesaj("Kayıt oldun! E-postanı onayla, sonra giriş yap. DM şifrelemesini giriş yaptıktan sonra Mesajlar sayfasından kurabilirsin.");
       setKayitIsleniyor(false);
     }
   }
@@ -181,13 +193,16 @@ export default function Giris() {
   }
 
   async function girisYap() {
+    if (girisIsleniyor) return;
+    setGirisIsleniyor(true);
     setMesaj("");
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password: sifre,
     });
     if (error) {
-      setMesaj(error.message);
+      setMesaj(hataCevir(error.message));
+      setGirisIsleniyor(false);
       return;
     }
 
@@ -198,7 +213,8 @@ export default function Giris() {
       .maybeSingle();
 
     if (profilOkumaHata) {
-      setMesaj("Profil kontrol edilemedi: " + profilOkumaHata.message);
+      setMesaj("Profil kontrol edilemedi. Tekrar dene.");
+      setGirisIsleniyor(false);
       return;
     }
 
@@ -215,7 +231,8 @@ export default function Giris() {
         );
 
         if (profilHata) {
-          setMesaj("Profil oluşturulamadı: " + profilHata.message);
+          setMesaj("Profil oluşturulamadı. Tekrar dene.");
+          setGirisIsleniyor(false);
           return;
         }
       }
@@ -306,8 +323,8 @@ export default function Giris() {
               </p>
             </>}
 
-            <button type="submit" disabled={kayitIsleniyor} className="mt-1 rounded-xl bg-cyan-300 px-4 py-3.5 font-semibold text-slate-950 shadow-lg shadow-cyan-950/20 transition hover:-translate-y-0.5 hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-60">
-              {kayitModu ? (kayitIsleniyor ? "Hesap ve güvenlik hazırlanıyor…" : "Hesap oluştur") : "Giriş yap"} <span aria-hidden="true">✦</span>
+            <button type="submit" disabled={kayitIsleniyor || girisIsleniyor} className="mt-1 rounded-xl bg-cyan-300 px-4 py-3.5 font-semibold text-slate-950 shadow-lg shadow-cyan-950/20 transition hover:-translate-y-0.5 hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-60">
+              {kayitModu ? (kayitIsleniyor ? "Hesap ve güvenlik hazırlanıyor…" : "Hesap oluştur") : girisIsleniyor ? "Giriş yapılıyor…" : "Giriş yap"} <span aria-hidden="true">✦</span>
             </button>
           </form>
 
