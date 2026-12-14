@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { DERSLER, DERS_LISTESI } from "@/lib/dersler";
 import { tumSatirlar } from "@/lib/tum-satirlar";
 import { parcala } from "@/lib/parcala";
+import { akisOnbellegi, akisiSakla } from "@/lib/akis-onbellek";
 import SoruKarti from "@/components/soru/SoruKarti";
 import AnlatimKisitiUyarisi from "@/components/soru/AnlatimKisitiUyarisi";
 import SikayetPenceresi from "@/components/soru/SikayetPenceresi";
@@ -21,10 +22,11 @@ const SAYFA_BOYUTU = 20;
 
 export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" | "create" }) {
   const router = useRouter();
-  const [sorular, setSorular] = useState<Soru[]>([]);
-  const [anlatimlar, setAnlatimlar] = useState<Anlatim[]>([]);
-  const [oylar, setOylar] = useState<Oy[]>([]);
-  const [itibarlar, setItibarlar] = useState<Record<string, AnlatimItibari>>({});
+  const [ilk] = useState(akisOnbellegi);
+  const [sorular, setSorular] = useState<Soru[]>(ilk?.sorular ?? []);
+  const [anlatimlar, setAnlatimlar] = useState<Anlatim[]>(ilk?.anlatimlar ?? []);
+  const [oylar, setOylar] = useState<Oy[]>(ilk?.oylar ?? []);
+  const [itibarlar, setItibarlar] = useState<Record<string, AnlatimItibari>>(ilk?.itibarlar ?? {});
   const [anlatimKisiti, setAnlatimKisiti] = useState<Kisit | null>(null);
   const [itirazTaslagi, setItirazTaslagi] = useState("");
   const [benimId, setBenimId] = useState("");
@@ -42,7 +44,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   const [yeniAnlatim, setYeniAnlatim] = useState<Record<string, string>>({});
   const [mesaj, setMesaj] = useState("");
   const [profilEksik, setProfilEksik] = useState(false);
-  const [profiller, setProfiller] = useState<Record<string, Profil>>({});
+  const [profiller, setProfiller] = useState<Record<string, Profil>>(ilk?.profiller ?? {});
   const [anlatimHata, setAnlatimHata] = useState<Record<string, string>>({});
   const [duzenlenenSoruId, setDuzenlenenSoruId] = useState("");
   const [soruDersTaslak, setSoruDersTaslak] = useState("");
@@ -53,8 +55,8 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   const [anlatimTaslak, setAnlatimTaslak] = useState("");
   const deepLinkRef = useRef("");
   const [mesajTuru, setMesajTuru] = useState<"hata" | "bilgi">("hata");
-  const [yukleniyor, setYukleniyor] = useState(true);
-  const [kaydedilenler, setKaydedilenler] = useState<Set<string>>(new Set());
+  const [yukleniyor, setYukleniyor] = useState(!ilk);
+  const [kaydedilenler, setKaydedilenler] = useState<Set<string>>(ilk?.kaydedilenler ?? new Set());
   const [paylasilan, setPaylasilan] = useState<Soru | null>(null);
   const [islemde, setIslemde] = useState<Record<string, boolean>>({});
   const islemdeRef = useRef<Set<string>>(new Set());
@@ -64,6 +66,8 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   const [sayfa, setSayfa] = useState({ anahtar: "", adet: SAYFA_BOYUTU });
   const [dahaVar, setDahaVar] = useState(false);
   const istekNoRef = useRef(0);
+  const uygulananRef = useRef(0);
+  const sonAramaRef = useRef("");
 
   // A changed filter starts again from the first page.
   const filtreAnahtari = JSON.stringify([filtreDers, filtreKonu, filtreZaman, filtreDurum, sirala, arama.trim()]);
@@ -111,8 +115,12 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
 
     // Read through the ref: realtime callbacks keep the first render's closure.
     const q = sorguRef.current;
+    const sorguAnahtari = JSON.stringify(q);
+    // Drop a result only if the query changed or a newer one already arrived. A realtime
+    // refresh must not throw away the first load that is still on its way.
+    const eskidi = () => istekNo < uygulananRef.current || JSON.stringify(sorguRef.current) !== sorguAnahtari;
     const gun = q.filtreZaman === "gun" ? 1 : q.filtreZaman === "hafta" ? 7 : q.filtreZaman === "ay" ? 30 : 0;
-    const [s, kisit] = await Promise.all([
+    const [s, kisit, engelSonucu] = await Promise.all([
       // One extra row tells us whether there is a next page.
       supabase.rpc("akis_sorulari", {
         p_ders: q.filtreDers,
@@ -124,8 +132,10 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
         p_limit: q.adet + 1,
       }),
       kisitSorgusu,
+      // Blocked authors: akis_sorulari skips them, this covers shared links and answers.
+      supabase.from("dm_engellemeleri").select("engellenen_id"),
     ]);
-    if (istekNo !== istekNoRef.current) return;
+    if (eskidi()) return;
     setAnlatimKisiti(((kisit.data ?? []) as Kisit[])[0] ?? null);
     if (s.error) {
       bildir("Sorular yüklenemedi. Sayfayı yenileyip tekrar dene.");
@@ -149,8 +159,6 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
       if (data) liste.unshift(data as Soru);
     }
 
-    // Blocked authors: akis_sorulari skips them, this covers shared links and answers.
-    const engelSonucu = await supabase.from("dm_engellemeleri").select("engellenen_id");
     const engelliler = new Set((engelSonucu.data ?? []).map((x) => x.engellenen_id as string));
     liste = liste.filter((x) => !engelliler.has(x.kullanici_id));
 
@@ -186,7 +194,8 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
             .order("kullanici_id")
             .range(bas, son))),
     ]);
-    if (istekNo !== istekNoRef.current) return;
+    if (eskidi()) return;
+    uygulananRef.current = istekNo;
 
     setSorular(liste);
     setDahaVar(gelen.length > q.adet);
@@ -196,6 +205,19 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
     if (p.data) setProfiller(Object.fromEntries(p.data.map((x) => [x.kullanici_id, x])));
     if (k.data) setKaydedilenler(new Set(k.data.map((x) => x.soru_id)));
     setYukleniyor(false);
+
+    const { data: oturum } = await supabase.auth.getSession();
+    if (filtresiz && oturum.session && a.data && o.data && p.data && r.data && k.data) {
+      akisiSakla({
+        benimId: oturum.session.user.id,
+        sorular: liste,
+        anlatimlar: a.data.filter((x) => !engelliler.has(x.kullanici_id)),
+        oylar: o.data,
+        profiller: Object.fromEntries(p.data.map((x) => [x.kullanici_id, x])),
+        itibarlar: Object.fromEntries(r.data.map((x) => [x.kullanici_id, x])),
+        kaydedilenler: new Set(k.data.map((x) => x.soru_id)),
+      });
+    }
   }
 
   async function kaydetDegistir(soruId: string) {
@@ -240,7 +262,8 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
     }
 
     async function basla() {
-      const { data } = await supabase.auth.getUser();
+      const { data: oturum } = await supabase.auth.getSession();
+      const data = { user: oturum.session?.user };
       if (!aktif) return;
       if (!data.user) {
         router.replace("/giris");
@@ -281,7 +304,10 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
   useEffect(() => {
     sorguRef.current = { filtreDers, filtreKonu, filtreZaman, filtreDurum, sirala, arama, adet };
     if (!benimId) return;
-    const zamanlayici = setTimeout(() => void verileriGetir(), 250);
+    // Wait only while the user is typing a search.
+    const bekle = arama !== sonAramaRef.current ? 250 : 0;
+    sonAramaRef.current = arama;
+    const zamanlayici = setTimeout(() => void verileriGetir(), bekle);
     return () => clearTimeout(zamanlayici);
   }, [benimId, filtreDers, filtreKonu, filtreZaman, filtreDurum, sirala, arama, adet]);
 
