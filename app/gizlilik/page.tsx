@@ -42,6 +42,7 @@ export default function GizlilikSayfasi() {
           <li><strong>Özel mesajlar:</strong> mesajlarının içeriği uçtan uca şifrelenir; sunucularımızda yalnızca okunamaz (şifreli) hâli tutulur ve biz içeriğini göremeyiz. Tek istisna, bir mesajı şikâyet etmendir: o mesajın okunabilir metni incelenmek üzere yöneticiye iletilir ve şikâyet kaydında saklanır. Mesajın kime ve ne zaman gönderildiği, okunma zamanı, engelleme kayıtları ile şifreleme için gereken açık anahtarın ve kurtarma parolanla kilitlenmiş anahtar yedeğin saklanır.</li>
           <li><strong>KAI Koç:</strong> yazdığın soru metni ve yüklediğin soru fotoğrafı, güvenlik denetimi ve cevap üretimi için OpenAI’a gönderilir. Bu içerikleri kendi sunucularımızda saklamayız; yalnızca kullanım sınırını uygulamak için istek zamanını kaydederiz.</li>
           <li><strong>Abonelik:</strong> paketin ve bitiş tarihi.</li>
+          <li><strong>Kütüphanem:</strong> eklediğin dosyalar yalnızca cihazındaki tarayıcıda saklanır; sunucularımıza ya da yapay zekâ hizmetine gönderilmez.</li>
           <li><strong>Kullanım bilgileri:</strong> bildirimlerin, çevrimiçi ve “yazıyor” durumu (yalnızca anlık gösterilir, kaydedilmez) ve oturumunu açık tutmak için gereken zorunlu çerezler.</li>
           <li><strong>Cihazında tutulan bilgiler:</strong> oturum bilgin, görünüm tercihlerin ve mesaj şifreleme anahtarın tarayıcında saklanır; görünüm tercihlerin ve şifreleme anahtarın sunucularımıza gönderilmez.</li>
         </ul>

@@ -62,6 +62,7 @@ export default function HesapSilme() {
       try {
         localStorage.removeItem("profilHatirlatma");
       } catch { /* storage unavailable */ }
+      indexedDB.deleteDatabase(`knowledge-kutuphane-${userId}`);
       await supabase.auth.signOut({ scope: "local" });
       setSilindi(true);
     } catch (error) {

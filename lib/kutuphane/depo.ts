@@ -1,0 +1,42 @@
+// Local-only library storage. Each signed-in user gets a separate database.
+export type Dosya = {
+  id: string; ad: string; uzanti: string; boyut: number; icerik: Blob; ozet: string;
+  kategori: string; klasor: string; etiketler: string[]; anahtar: string[];
+  favori: boolean; eklenme: number; metin: string;
+};
+export const BOS_KATEGORI = "Kategorilendirilmemiş";
+export const veritabaniAdi = (uid: string) => `knowledge-kutuphane-${uid}`;
+
+function ac(uid: string) {
+  return new Promise<IDBDatabase>((tamam, hata) => {
+    const istek = indexedDB.open(veritabaniAdi(uid), 1);
+    istek.onupgradeneeded = () => {
+      istek.result.createObjectStore("dosyalar", { keyPath: "id" });
+      istek.result.createObjectStore("klasorler", { keyPath: "ad" });
+    };
+    istek.onsuccess = () => tamam(istek.result);
+    istek.onerror = () => hata(istek.error);
+  });
+}
+
+async function islem<T>(uid: string, depo: string, mod: IDBTransactionMode, is: (d: IDBObjectStore) => IDBRequest<T>) {
+  const vt = await ac(uid);
+  try {
+    return await new Promise<T>((tamam, hata) => {
+      const tx = vt.transaction(depo, mod);
+      const istek = is(tx.objectStore(depo));
+      // A write only counts once the transaction commits (quota errors abort it).
+      tx.oncomplete = () => tamam(istek.result);
+      tx.onabort = tx.onerror = () => hata(tx.error ?? istek.error);
+    });
+  } finally {
+    vt.close();
+  }
+}
+
+export const dosyalariGetir = (uid: string) => islem<Dosya[]>(uid, "dosyalar", "readonly", (d) => d.getAll());
+export const dosyaYaz = (uid: string, dosya: Dosya) => islem(uid, "dosyalar", "readwrite", (d) => d.put(dosya));
+export const dosyaSil = (uid: string, id: string) => islem(uid, "dosyalar", "readwrite", (d) => d.delete(id));
+export const klasorleriGetir = async (uid: string) =>
+  (await islem<{ ad: string }[]>(uid, "klasorler", "readonly", (d) => d.getAll())).map((k) => k.ad);
+export const klasorYaz = (uid: string, ad: string) => islem(uid, "klasorler", "readwrite", (d) => d.put({ ad }));
