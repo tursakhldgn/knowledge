@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import AcilisEkrani from "@/components/AcilisEkrani";
 
 type Durum = { neden: string; baslangic: string | null; bitis: string; itirazDurumu: string | null };
 
@@ -82,7 +83,6 @@ export default function HesapAskidaKapisi({ children }: { children: React.ReactN
     void kontrolEt();
   }
 
-  if (!hazir) return <main className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-100">Hesap durumu kontrol ediliyor…</main>;
   if (hata) return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-white px-5 text-center text-slate-900">
       <h1 className="text-2xl font-bold">Hesap durumu kontrol edilemedi</h1>
@@ -127,5 +127,10 @@ export default function HesapAskidaKapisi({ children }: { children: React.ReactN
     </main>
   );
 
-  return <>{children}</>;
+  return (
+    <>
+      {!hazir && <AcilisEkrani />}
+      {children}
+    </>
+  );
 }

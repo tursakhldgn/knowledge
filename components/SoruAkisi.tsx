@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { DERSLER, DERS_LISTESI } from "@/lib/dersler";
 import { tumSatirlar } from "@/lib/tum-satirlar";
+import AcilisEkrani from "@/components/AcilisEkrani";
 import { parcala } from "@/lib/parcala";
 import { akisOnbellegi, akisiSakla } from "@/lib/akis-onbellek";
 import SoruKarti from "@/components/soru/SoruKarti";
@@ -23,6 +24,8 @@ const SAYFA_BOYUTU = 20;
 export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" | "create" }) {
   const router = useRouter();
   const [ilk] = useState(akisOnbellegi);
+  // True only when the app itself is opening on this page, not on later tab switches.
+  const [acilista] = useState(() => typeof window === "undefined" || performance.now() < 8000);
   const [sorular, setSorular] = useState<Soru[]>(ilk?.sorular ?? []);
   const [anlatimlar, setAnlatimlar] = useState<Anlatim[]>(ilk?.anlatimlar ?? []);
   const [oylar, setOylar] = useState<Oy[]>(ilk?.oylar ?? []);
@@ -476,6 +479,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
   
   return (
     <main data-app-theme="light" className={`mx-auto grid min-h-dvh w-full grid-cols-1 content-start gap-5 px-4 pt-6 pb-28 text-slate-100 sm:px-6 sm:pt-8 xl:px-8 xl:pt-10 ${mode === "create" ? "max-w-3xl" : "max-w-xl"}`}>
+      {yukleniyor && acilista && mode !== "create" && <AcilisEkrani azami={2500} />}
       {anlatimKisiti && <AnlatimKisitiUyarisi {...{ anlatimKisiti, itirazTaslagi, setItirazTaslagi, itirazEt }} />}
       {mode === "home" && <header className="col-span-full flex items-center justify-between border-b border-white/10 pb-4">
         <div><h1 className="text-xl font-bold text-slate-100">Akış</h1><p className="mt-0.5 text-sm text-slate-400">Topluluğun paylaştığı sorular</p></div>
