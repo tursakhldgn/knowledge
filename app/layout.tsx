@@ -6,6 +6,7 @@ import Menu from "@/components/Menu";
 import YasKapisi from "@/components/giris/YasKapisi";
 import AcilisEkrani from "@/components/AcilisEkrani";
 import HesapAskidaKapisi from "@/components/HesapAskidaKapisi";
+import KopyaKorumasi from "@/components/KopyaKorumasi";
 
 // latin-ext is needed for Turkish letters (ş, ğ, ı, İ); without it they fall back to another font.
 const plex = IBM_Plex_Sans({
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: temaBetigi }} />
       </head>
       <body className="min-h-full flex flex-col">
+        <KopyaKorumasi />
         <Suspense fallback={<AcilisEkrani />}>
           <HesapAskidaKapisi>
             <YasKapisi />

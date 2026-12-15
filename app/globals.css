@@ -359,3 +359,16 @@ body::before {
     min-height: calc(100% + env(safe-area-inset-top, 0px));
   }
 }
+
+/* Yazılar seçilip kopyalanamaz (telefon ve bilgisayar). Yazı alanları hariç, yoksa kullanıcı yazamaz. */
+html {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+input, textarea, [contenteditable=""], [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+img { -webkit-user-drag: none; }
