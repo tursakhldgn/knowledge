@@ -13,9 +13,12 @@ Gerekenler: Node.js, npm ve bir Supabase projesi.
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://<proje-id>.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon-anahtari>
-GEMINI_API_KEY=<gemini-api-anahtari>
+# KAI Koç için (cevap üretimi ve güvenlik denetimi):
+OPENAI_API_KEY=<openai-api-anahtari>
 # İsteğe bağlı: KAI Koç modelini seçer.
-GEMINI_KAI_KOC_MODEL=gemini-3.8-flash
+OPENAI_KAI_KOC_MODEL=gpt-6.1-terra
+# YouTube video analizi için:
+GEMINI_API_KEY=<gemini-api-anahtari>
 # İsteğe bağlı: Video analizi modelini seçer.
 GEMINI_VIDEO_MODEL=gemini-3.8-flash
 ```
@@ -25,7 +28,7 @@ npm install
 npm run dev
 ```
 
-Uygulamayı [http://localhost:3000](http://localhost:3000) adresinde aç. KAI Koç ve YouTube video analizi sunucu tarafındaki aynı `GEMINI_API_KEY` anahtarını kullanır. Gemini anahtarını `NEXT_PUBLIC_` önekiyle tanımlama.
+Uygulamayı [http://localhost:3000](http://localhost:3000) adresinde aç. KAI Koç sunucu tarafındaki `OPENAI_API_KEY`, YouTube video analizi `GEMINI_API_KEY` anahtarını kullanır. Bu anahtarları `NEXT_PUBLIC_` önekiyle tanımlama.
 
 KAI Koç kullanım kotası için `supabase/migrations/202612100003_kai_koc_kullanim.sql` ve ardından `supabase/migrations/202612100004_kai_koc_limit_guvenligi.sql` migration'larını Supabase SQL Editor'de sırayla çalıştır.
 

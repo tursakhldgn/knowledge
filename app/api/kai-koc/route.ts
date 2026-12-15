@@ -31,7 +31,6 @@ function hata(mesaj: string, durum: number) {
 }
 
 export async function POST(request: Request) {
-  if (process.env.KAI_KOC_ACIK !== "1") return hata("KAI Koç yakında.", 404);
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const openaiKey = process.env.OPENAI_API_KEY;
