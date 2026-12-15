@@ -62,3 +62,23 @@ export async function klasorDegistir(uid: string, eski: string, yeni: string) {
     vt.close();
   }
 }
+
+// Bulk edit / delete in one transaction: either every selected file changes or none does.
+export async function topluIslem(uid: string, idler: string[], fark: Partial<Dosya> | null) {
+  const vt = await ac(uid);
+  try {
+    await new Promise<void>((tamam, hata) => {
+      const tx = vt.transaction("dosyalar", "readwrite");
+      const depo = tx.objectStore("dosyalar");
+      for (const id of idler) {
+        if (!fark) { depo.delete(id); continue; }
+        const g = depo.get(id);
+        g.onsuccess = () => { if (g.result) depo.put({ ...g.result, ...fark }); };
+      }
+      tx.oncomplete = () => tamam();
+      tx.onabort = tx.onerror = () => hata(tx.error);
+    });
+  } finally {
+    vt.close();
+  }
+}
