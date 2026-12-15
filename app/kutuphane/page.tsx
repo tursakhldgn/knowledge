@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  FiAlertCircle, FiArchive, FiArrowLeft, FiCheckCircle, FiCheckSquare, FiChevronLeft, FiClock, FiDownload, FiEye, FiFolder, FiFolderPlus, FiEdit2, FiGrid,
+  FiAlertCircle, FiArchive, FiArrowLeft, FiCheckCircle, FiCheckSquare, FiChevronLeft, FiClock, FiDownload, FiEye, FiFolder, FiFolderPlus, FiEdit2, FiFileText, FiGrid,
   FiLoader, FiLock, FiMoreHorizontal, FiPlus, FiSearch, FiSliders, FiStar, FiTrash2, FiUpload, FiUploadCloud, FiX,
 } from "react-icons/fi";
 import { supabase } from "@/lib/supabase";
@@ -15,8 +15,9 @@ import Panel from "@/components/kutuphane/Panel";
 import DosyaDetayi from "@/components/kutuphane/DosyaDetayi";
 import DosyaListesi from "@/components/kutuphane/DosyaListesi";
 import KlasorKarti, { YeniKlasorKarti } from "@/components/kutuphane/KlasorKarti";
+import PdfOlustur from "@/components/kutuphane/PdfOlustur";
 import Depolama from "@/components/kutuphane/Depolama";
-import { birincilDugme, girdi, ikincilDugme, menuSatiri, yuzey } from "@/components/kutuphane/ortak";
+import { birincilDugme, girdi, gorselMi, ikincilDugme, menuSatiri, yuzey } from "@/components/kutuphane/ortak";
 
 const SEKMELER = [
   ["tumu", "Tümü", FiGrid], ["klasorler", "Klasörler", FiFolder], ["favoriler", "Favoriler", FiStar], ["son", "Son eklenenler", FiClock],
@@ -24,7 +25,7 @@ const SEKMELER = [
 type Sekme = (typeof SEKMELER)[number][0];
 type Bildirim = { tur: "basari" | "hata"; metin: string };
 type Pencere = { tur: "sayfa" | "filtre" | "klasor" } | { tur: "dosya" | "sil"; d: Dosya }
-  | { tur: "klasorMenu" | "klasorAd" | "klasorSil"; ad: string } | { tur: "topluTasi" | "topluSil" };
+  | { tur: "klasorMenu" | "klasorAd" | "klasorSil"; ad: string } | { tur: "topluTasi" | "topluSil" | "pdf" };
 
 function indir(blob: Blob, ad: string) {
   const a = document.createElement("a");
@@ -236,6 +237,22 @@ export default function Kutuphane() {
   };
 
   const secimiBitir = () => { setSecimModu(false); setSecilenler(new Set()); };
+  const pdfKaydet = async (ad: string, pdf: Blob) => {
+    setPencere(null);
+    setBildirim(null);
+    try {
+      const d = await dosyaHazirla(ad, pdf);
+      if (dosyalar.some((x) => x.ozet === d.ozet)) throw new Error("Bu PDF zaten kütüphanede.");
+      await dosyaYaz(uid!, d);
+      if (d.klasor) await klasorYaz(uid!, d.klasor);
+      secimiBitir();
+      await yenile(uid!);
+      setBildirim({ tur: "basari", metin: `“${ad}” oluşturuldu.` });
+    } catch (e) {
+      setBildirim({ tur: "hata", metin: hataMetni(e) });
+    }
+  };
+
   const sekmeSec = (s: Sekme) => { setSekme(s); setAcikKlasor(""); secimiBitir(); };
   const sec = (d: Dosya) => setSecilenler((o) => { const y = new Set(o); if (!y.delete(d.id)) y.add(d.id); return y; });
   // Only files that still exist and are still on screen count as selected.
@@ -494,7 +511,10 @@ export default function Kutuphane() {
                         <div className="mb-3 flex min-h-11 items-center justify-between gap-2">
                           <h2 className="flex items-baseline gap-2 text-lg font-bold">{baslik}{baslik && <span className="text-sm font-medium text-slate-500">{liste.length}</span>}</h2>
                           {liste === gruplar[0][1] && (secimModu
-                            ? <button type="button" onClick={secimiBitir} className="min-h-11 px-2 text-sm font-semibold text-cyan-300">Bitti</button>
+                            ? <span className="flex items-center">
+                              <button type="button" onClick={() => setSecilenler(secilen().length === gorunen.length ? new Set() : new Set(gorunen.map((d) => d.id)))} className="min-h-11 px-2 text-sm font-semibold text-cyan-300">{secilen().length === gorunen.length ? "Seçimi kaldır" : "Tümünü seç"}</button>
+                              <button type="button" onClick={secimiBitir} className="min-h-11 px-2 text-sm font-semibold text-cyan-300">Bitti</button>
+                            </span>
                             : <button type="button" onClick={() => setSecimModu(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-cyan-300 hover:bg-white/5"><FiCheckSquare aria-hidden="true" /> Seç</button>)}
                         </div>
                         <DosyaListesi secim={secimModu ? secilenler : null} dosyalar={liste} onAc={secimModu ? sec : ac} onMenu={(d) => setPencere({ tur: "dosya", d })} onFavori={(d) => void favoriDegistir(d)} />
@@ -535,9 +555,9 @@ export default function Kutuphane() {
       {secimModu && !secili && !pencere && (
         <div role="toolbar" aria-label="Seçili dosyalar" className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-[56] mx-auto flex max-w-xl items-center gap-1 rounded-2xl bg-slate-900 p-1.5 shadow-2xl ring-1 ring-white/10 lg:bottom-6">
           <span className="min-w-0 flex-1 truncate px-2 text-sm font-semibold" aria-live="polite">{secilen().length} seçili</span>
-          <button type="button" className="min-h-11 rounded-xl px-2 text-xs font-semibold text-cyan-300 hover:bg-white/5" onClick={() => setSecilenler(secilen().length === gorunen.length ? new Set() : new Set(gorunen.map((d) => d.id)))}>
-            {secilen().length === gorunen.length ? "Seçimi kaldır" : "Tümünü seç"}
-          </button>
+          {secilen().some(gorselMi) && (
+            <button type="button" aria-label="Seçili görsellerden PDF yap" className="flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-cyan-300 hover:bg-white/5" onClick={() => setPencere({ tur: "pdf" })}><FiFileText aria-hidden="true" className="h-5 w-5" />PDF</button>
+          )}
           <button type="button" aria-label="Seçilenleri taşı" disabled={!secilen().length} className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/5 disabled:opacity-40" onClick={() => setPencere({ tur: "topluTasi" })}><FiFolder aria-hidden="true" className="h-5 w-5" /></button>
           <button type="button" aria-label="Seçilenleri favorile" disabled={!secilen().length} className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/5 disabled:opacity-40" onClick={() => toplu({ favori: true }, "Favorilere eklendi.")}><FiStar aria-hidden="true" className="h-5 w-5" /></button>
           <button type="button" aria-label="Seçilenleri sil" disabled={!secilen().length} className="flex h-11 w-11 items-center justify-center rounded-xl text-red-400 hover:bg-white/5 disabled:opacity-40" onClick={() => setPencere({ tur: "topluSil" })}><FiTrash2 aria-hidden="true" className="h-5 w-5" /></button>
@@ -549,6 +569,10 @@ export default function Kutuphane() {
           <button type="button" className={menuSatiri} onClick={() => toplu({ klasor: "" }, "Dosyalar klasörsüz bırakıldı.")}><FiFolder aria-hidden="true" /> Klasörsüz</button>
           {klasorler.map((k) => <button key={k} type="button" className={menuSatiri} onClick={() => toplu({ klasor: k }, `Dosyalar “${k}” klasörüne taşındı.`)}><FiFolder aria-hidden="true" /> <span className="min-w-0 truncate">{k}</span></button>)}
         </Panel>
+      )}
+
+      {pencere?.tur === "pdf" && (
+        <PdfOlustur gorseller={secilen().filter(gorselMi)} atlanan={secilen().filter((d) => !gorselMi(d)).length} onHazir={(ad, pdf) => void pdfKaydet(ad, pdf)} onKapat={() => setPencere(null)} />
       )}
 
       {pencere?.tur === "topluSil" && (
