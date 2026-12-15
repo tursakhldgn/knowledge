@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  FiAlertCircle, FiArrowLeft, FiCheckCircle, FiChevronLeft, FiClock, FiDownload, FiEye, FiFolder, FiFolderPlus, FiGrid,
+  FiAlertCircle, FiArchive, FiArrowLeft, FiCheckCircle, FiChevronLeft, FiClock, FiDownload, FiEye, FiFolder, FiFolderPlus, FiEdit2, FiGrid,
   FiLoader, FiLock, FiMoreHorizontal, FiPlus, FiSearch, FiSliders, FiStar, FiTrash2, FiUpload, FiUploadCloud, FiX,
 } from "react-icons/fi";
 import { supabase } from "@/lib/supabase";
-import { dosyalariGetir, dosyaSil, dosyaYaz, klasorleriGetir, klasorYaz, type Dosya } from "@/lib/kutuphane/depo";
+import { dosyalariGetir, dosyaSil, dosyaYaz, klasorDegistir, klasorleriGetir, klasorYaz, type Dosya } from "@/lib/kutuphane/depo";
+import { hatirlatmayiErtele, yedekAlindi, yedekUyarisi } from "@/lib/kutuphane/hatirlatma";
 import { dosyaHazirla, HAZIR_KATEGORILER, TURLER } from "@/lib/kutuphane/analiz";
 import { disaAktar, iceAktar } from "@/lib/kutuphane/yedek";
 import Panel from "@/components/kutuphane/Panel";
@@ -22,7 +23,8 @@ const SEKMELER = [
 ] as const;
 type Sekme = (typeof SEKMELER)[number][0];
 type Bildirim = { tur: "basari" | "hata"; metin: string };
-type Pencere = { tur: "sayfa" | "filtre" | "klasor" } | { tur: "dosya" | "sil"; d: Dosya };
+type Pencere = { tur: "sayfa" | "filtre" | "klasor" } | { tur: "dosya" | "sil"; d: Dosya }
+  | { tur: "klasorMenu" | "klasorAd" | "klasorSil"; ad: string };
 
 function indir(blob: Blob, ad: string) {
   const a = document.createElement("a");
@@ -79,13 +81,16 @@ export default function Kutuphane() {
   const [secili, setSecili] = useState<{ d: Dosya; url: string } | null>(null);
   const [pencere, setPencere] = useState<Pencere | null>(null);
   const [suruklemede, setSuruklemede] = useState(false);
+  const [uyari, setUyari] = useState<ReturnType<typeof yedekUyarisi>>(null);
   const dosyaGirdisi = useRef<HTMLInputElement>(null);
   const zipGirdisi = useRef<HTMLInputElement>(null);
   // The newest copy of the open file, so two quick edits never overwrite each other.
   const sonSecili = useRef<Dosya | null>(null);
 
   async function yenile(id: string) {
-    setDosyalar((await dosyalariGetir(id)).sort((a, b) => b.eklenme - a.eklenme));
+    const liste = (await dosyalariGetir(id)).sort((a, b) => b.eklenme - a.eklenme);
+    setDosyalar(liste);
+    setUyari(yedekUyarisi(id, liste.map((d) => d.eklenme)));
     setKlasorler(await klasorleriGetir(id));
     const t = await navigator.storage?.estimate?.();
     if (t?.quota) setDoluluk((t.usage ?? 0) / t.quota);
@@ -184,7 +189,7 @@ export default function Kutuphane() {
   const disaAktarZip = async () => {
     setPencere(null);
     setMesgul("Yedek hazırlanıyor…");
-    await calistir(async () => indir(await disaAktar(uid!), "kutuphanem.zip"), "Yedek indirildi.");
+    await calistir(async () => { indir(await disaAktar(uid!), "kutuphanem.zip"); yedekAlindi(uid!); }, "Yedek indirildi.");
     setMesgul("");
   };
 
@@ -192,13 +197,40 @@ export default function Kutuphane() {
     setMesgul("Yedek içe aktarılıyor…");
     setBildirim(null);
     try {
+      const bostu = !dosyalar.length;
       const r = await iceAktar(uid!, f);
+      // A library restored into an empty one is exactly what the ZIP already holds.
+      if (bostu && !r.atlanan) yedekAlindi(uid!);
       await yenile(uid!);
       setBildirim({ tur: "basari", metin: `${r.eklenen} dosya eklendi, ${r.atlanan} atlandı.` });
     } catch (e) {
       setBildirim({ tur: "hata", metin: hataMetni(e) });
     }
     setMesgul("");
+  };
+
+  const klasorAdiDegistir = (eski: string, yeni: string) => {
+    if (yeni === eski) { setPencere(null); return; }
+    const kucuk = (x: string) => x.toLocaleLowerCase("tr");
+    if (klasorler.some((k) => k !== eski && kucuk(k) === kucuk(yeni))) {
+      setBildirim({ tur: "hata", metin: "Bu adda bir klasör zaten var." });
+      return;
+    }
+    setPencere(null);
+    void calistir(async () => {
+      await klasorDegistir(uid!, eski, yeni);
+      if (acikKlasor === eski) setAcikKlasor(yeni);
+      if (klasor === eski) setKlasor(yeni);
+    }, "Klasörün adı değiştirildi.");
+  };
+
+  const klasorSil = (ad: string) => {
+    setPencere(null);
+    void calistir(async () => {
+      await klasorDegistir(uid!, ad, "");
+      if (acikKlasor === ad) setAcikKlasor("");
+      if (klasor === ad) setKlasor("");
+    }, "Klasör silindi. Dosyaların duruyor.");
   };
 
   const sekmeSec = (s: Sekme) => { setSekme(s); setAcikKlasor(""); };
@@ -230,7 +262,7 @@ export default function Kutuphane() {
     }
   } else if (gorunen.length) gruplar.push(["", gorunen]);
 
-  const klasorKarti = (k: (typeof klasorListesi)[number]) => <KlasorKarti key={k.ad} ad={k.ad} dosyalar={k.dosyalar} onAc={() => klasorAc(k.ad)} />;
+  const klasorKarti = (k: (typeof klasorListesi)[number]) => <KlasorKarti key={k.ad} ad={k.ad} dosyalar={k.dosyalar} onAc={() => klasorAc(k.ad)} onMenu={() => setPencere({ tur: "klasorMenu", ad: k.ad })} />;
   // Date maths only once files are loaded; during prerender there is no clock.
   const sayilar: Record<Sekme, number> = !hazir ? { tumu: 0, klasorler: 0, favoriler: 0, son: 0 } : {
     tumu: dosyalar.length, klasorler: klasorler.length, favoriler: dosyalar.filter((d) => d.favori).length,
@@ -361,6 +393,21 @@ export default function Kutuphane() {
             </aside>
 
             <div className="order-1 flex min-w-0 flex-col lg:order-2">
+              {uyari && (
+                <section aria-label="Yedek hatırlatması" className="mb-4 flex flex-col gap-3 rounded-3xl bg-amber-400/15 p-4 sm:flex-row sm:items-center">
+                  <div className="flex min-w-0 flex-1 gap-3">
+                    <FiArchive aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+                    <p className="text-sm leading-6">
+                      <strong className="block">{uyari.hicAlinmadi ? "Henüz hiç yedek almadın" : `${uyari.gun} gündür yedek almadın`}</strong>
+                      <span className="text-slate-400">Dosyaların yalnızca bu cihazda. ZIP yedeği alırsan kaybolmaz.</span>
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button type="button" className={`${birincilDugme} flex-1`} disabled={mesgulMu} onClick={() => void disaAktarZip()}>Yedek al</button>
+                    <button type="button" className={ikincilDugme} onClick={() => { hatirlatmayiErtele(uid!); setUyari(null); }}>Sonra</button>
+                  </div>
+                </section>
+              )}
               <div className="flex gap-2">
                 <label className="relative min-w-0 flex-1">
                   <span className="sr-only">Dosyalarda ara</span>
@@ -401,7 +448,11 @@ export default function Kutuphane() {
                   <button type="button" onClick={() => setAcikKlasor("")} className="-ml-2 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-medium text-cyan-300 hover:bg-white/5">
                     <FiChevronLeft aria-hidden="true" /> Klasörler
                   </button>
-                  <h2 className="min-w-0 truncate text-lg font-bold">/ {acikKlasor}</h2>
+                  <h2 className="min-w-0 flex-1 truncate text-lg font-bold">/ {acikKlasor}</h2>
+                  <button type="button" aria-label={`${acikKlasor} klasörü için işlemler`} aria-haspopup="dialog" onClick={() => setPencere({ tur: "klasorMenu", ad: acikKlasor })}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-white/5">
+                    <FiMoreHorizontal aria-hidden="true" className="h-5 w-5" />
+                  </button>
                 </div>
               )}
 
@@ -463,7 +514,7 @@ export default function Kutuphane() {
       )}
 
       {/* While a dialog is open the notice is rendered inside it, otherwise it would sit behind the backdrop. */}
-      {!secili && <div className="pointer-events-none fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-[55] flex justify-center lg:bottom-6">{bildirimKutusu}</div>}
+      {!secili && pencere?.tur !== "klasorAd" && <div className="pointer-events-none fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-[55] flex justify-center lg:bottom-6">{bildirimKutusu}</div>}
 
       {secili && (
         <DosyaDetayi key={secili.d.id} d={secili.d} url={secili.url} kategoriler={kategoriler} klasorler={klasorler} onKapat={kapat}
@@ -501,6 +552,39 @@ export default function Kutuphane() {
           <div className="mt-5 grid grid-cols-2 gap-2">
             <button type="button" autoFocus className={ikincilDugme} onClick={() => setPencere(null)}>Vazgeç</button>
             <button type="button" className="min-h-12 rounded-2xl bg-[#c62828] px-5 text-sm font-semibold text-on-accent hover:bg-[#a91f1f]" onClick={() => sil(pencere.d)}>Sil</button>
+          </div>
+        </Panel>
+      )}
+
+      {pencere?.tur === "klasorMenu" && (
+        <Panel baslik={pencere.ad} onKapat={() => setPencere(null)}>
+          <button type="button" className={menuSatiri} onClick={() => { setBildirim(null); setPencere({ tur: "klasorAd", ad: pencere.ad }); }}><FiEdit2 aria-hidden="true" /> Yeniden adlandır</button>
+          <button type="button" className={`${menuSatiri} text-red-400`} onClick={() => setPencere({ tur: "klasorSil", ad: pencere.ad })}><FiTrash2 aria-hidden="true" /> Klasörü sil</button>
+        </Panel>
+      )}
+
+      {pencere?.tur === "klasorAd" && (
+        <Panel baslik="Klasörü yeniden adlandır" onKapat={() => { setBildirim(null); setPencere(null); }}>
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            const yeni = String(new FormData(e.currentTarget).get("ad")).trim();
+            if (yeni) klasorAdiDegistir(pencere.ad, yeni);
+          }}>
+            <input name="ad" required autoFocus aria-label="Klasörün yeni adı" defaultValue={pencere.ad} className={girdi} />
+            <button type="submit" className={`${birincilDugme} mt-3 w-full`}>Kaydet</button>
+          </form>
+          {bildirim?.tur === "hata" && <p role="alert" className="mt-3 text-sm text-orange-400">{bildirim.metin}</p>}
+        </Panel>
+      )}
+
+      {pencere?.tur === "klasorSil" && (
+        <Panel baslik="Klasör silinsin mi?" onKapat={() => setPencere(null)}>
+          <p className="text-sm leading-6 text-slate-400 [overflow-wrap:anywhere]">
+            <strong className="text-slate-100">{pencere.ad}</strong> klasörü silinecek. İçindeki dosyalar <strong className="text-slate-100">silinmez</strong>, klasörsüz olarak kalır.
+          </p>
+          <div className="mt-5 grid grid-cols-2 gap-2">
+            <button type="button" autoFocus className={ikincilDugme} onClick={() => setPencere(null)}>Vazgeç</button>
+            <button type="button" className="min-h-12 rounded-2xl bg-[#c62828] px-5 text-sm font-semibold text-on-accent hover:bg-[#a91f1f]" onClick={() => klasorSil(pencere.ad)}>Klasörü sil</button>
           </div>
         </Panel>
       )}

@@ -40,3 +40,25 @@ export const dosyaSil = (uid: string, id: string) => islem(uid, "dosyalar", "rea
 export const klasorleriGetir = async (uid: string) =>
   (await islem<{ ad: string }[]>(uid, "klasorler", "readonly", (d) => d.getAll())).map((k) => k.ad);
 export const klasorYaz = (uid: string, ad: string) => islem(uid, "klasorler", "readwrite", (d) => d.put({ ad }));
+
+// Renames a folder, or removes it when `yeni` is empty. Files are never deleted; they move with the
+// folder, or become folderless. One transaction, so it either happens completely or not at all.
+export async function klasorDegistir(uid: string, eski: string, yeni: string) {
+  const vt = await ac(uid);
+  try {
+    await new Promise<void>((tamam, hata) => {
+      const tx = vt.transaction(["dosyalar", "klasorler"], "readwrite");
+      const dosyalar = tx.objectStore("dosyalar");
+      const istek = dosyalar.getAll();
+      istek.onsuccess = () => {
+        for (const d of istek.result as Dosya[]) if (d.klasor === eski) dosyalar.put({ ...d, klasor: yeni });
+        tx.objectStore("klasorler").delete(eski);
+        if (yeni) tx.objectStore("klasorler").put({ ad: yeni });
+      };
+      tx.oncomplete = () => tamam();
+      tx.onabort = tx.onerror = () => hata(tx.error);
+    });
+  } finally {
+    vt.close();
+  }
+}
