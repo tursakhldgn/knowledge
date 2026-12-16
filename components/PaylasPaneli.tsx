@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { ETIKET, MEYDAN_OKUMALAR, paylasimKartiCiz } from "@/lib/paylas-karti";
 
@@ -85,8 +86,8 @@ export default function PaylasPaneli({ soru, kapat }: { soru: Soru; kapat: () =>
         </div>
         <p className="text-sm text-slate-400">Soruyu arkadaşlarına at, kim çözecek görelim.</p>
 
-        <div className="mx-auto mt-4 aspect-[9/16] w-44 overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-lg">
-          {onizleme ? <img src={onizleme} alt="Paylaşılacak hikâye görseli" className="h-full w-full object-cover" /> : <p className="p-4 text-center text-xs text-slate-400">Hazırlanıyor…</p>}
+        <div className="relative mx-auto mt-4 aspect-[9/16] w-44 overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-lg">
+                  {onizleme ? <Image src={onizleme} alt="Paylaşılacak hikâye görseli" fill unoptimized sizes="176px" className="object-cover" /> : <p className="p-4 text-center text-xs text-slate-400">Hazırlanıyor…</p>}
         </div>
         <button onClick={() => setSira((s) => (s + 1) % MEYDAN_OKUMALAR.length)} className="mx-auto mt-2 block min-h-11 text-sm font-semibold text-cyan-300">
           🎲 Başka söz dene

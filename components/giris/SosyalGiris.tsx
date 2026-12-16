@@ -62,7 +62,7 @@ export default function SosyalGiris() {
     }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: saglayici,
-      options: { redirectTo: `${window.location.origin}/giris` },
+      options: { redirectTo: `${window.location.origin}/sorular` },
     });
     if (error) { setMesaj("Giriş başlatılamadı. Tekrar dene."); setBekliyor(false); }
   }

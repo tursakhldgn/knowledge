@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -124,7 +125,7 @@ export default function Bildirimler() {
           return (
             <Link key={item.id} href={href} onClick={() => { if (!item.okundu_at) void okunduYap(item.id); }} className={`flex items-center gap-4 border-b border-white/5 p-4 transition last:border-b-0 hover:bg-white/5 sm:p-5 ${item.okundu_at ? "" : "bg-cyan-300/[0.06]"}`}>
               <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-slate-800 text-lg text-cyan-100">
-                {profil?.avatar_url ? <img src={profil.avatar_url} alt="" className="h-full w-full object-cover" /> : profil?.takma_ad?.[0]?.toLocaleUpperCase("tr-TR") ?? "?"}
+                {profil?.avatar_url ? <Image src={profil.avatar_url} alt="" fill sizes="48px" unoptimized className="object-cover" /> : profil?.takma_ad?.[0]?.toLocaleUpperCase("tr-TR") ?? "?"}
                 <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-slate-900 bg-cyan-300 text-[10px] text-slate-950">{item.tur === "mesaj" ? "✉" : item.tur === "cevap" ? "✎" : "↑"}</span>
               </span>
               <span className="min-w-0 flex-1">

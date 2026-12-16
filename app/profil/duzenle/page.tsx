@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import NextImage from "next/image";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -232,9 +233,9 @@ export default function Profil() {
       {userId && <Link href={`/profil/${userId}`} className="w-fit text-sm font-medium text-cyan-200 underline underline-offset-4 hover:text-cyan-100 xl:col-span-2">Profilini görüntüle ve katkılarını gör</Link>}
 
       <div className="flex min-w-0 items-center gap-5 border-y border-white/10 py-5 xl:col-span-2">
-        <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-slate-800">
+        <div className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-slate-800">
           {gosterilen ? (
-            <img src={gosterilen} alt="Profil" className="h-full w-full object-cover" />
+            <NextImage src={gosterilen} alt="Profil" fill sizes="96px" unoptimized className="object-cover" />
           ) : (
             <span className="text-3xl">👤</span>
           )}

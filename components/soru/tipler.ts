@@ -23,7 +23,17 @@ export type Oy = {
 };
 
 
-export type AnlatimItibari = { kullanici_id: string; rozet: string | null; olumsuz_rozet: string | null };
+export type AnlatimItibari = {
+  kullanici_id: string;
+  anlatim_sayisi?: number;
+  oy_sayisi?: number;
+  faydali_sayisi?: number;
+  yetersiz_sayisi?: number;
+  yanlis_sayisi?: number;
+  guven_yuzdesi?: number;
+  rozet: string | null;
+  olumsuz_rozet: string | null;
+};
 export type Kisit = { seviye: number; bitis: string; neden: string; itiraz_bekliyor: boolean };
 
 export type Profil = {

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
@@ -56,15 +57,18 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
       setBenimId(uid);
       const engel = await supabase.from("dm_engellemeleri").select("engellenen_id").eq("engelleyen_id", uid).eq("engellenen_id", kullaniciId).maybeSingle();
       if (aktif) setEngelli(!!engel.data);
-      const [profilSonucu, soruSonucu, anlatimSonucu, takipciler, takipEdilenler, benimTakibim, itibarSonucu] = await Promise.all([
+      const [profilSonucu, soruSonucu, anlatimSonucu, takipciler, takipEdilenler, benimTakibim] = await Promise.all([
         supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url, biyografi, ad").eq("kullanici_id", kullaniciId).maybeSingle(),
         supabase.from("sorular").select("id, ders, konu, baslik, aciklama, olusturma_tarihi", { count: "exact" }).eq("kullanici_id", kullaniciId).order("olusturma_tarihi", { ascending: false }).limit(100),
         supabase.from("anlatimlar").select("id, soru_id, icerik, olusturma_tarihi", { count: "exact" }).eq("kullanici_id", kullaniciId).order("olusturma_tarihi", { ascending: false }).limit(100),
         supabase.from("profil_takipleri").select("takip_eden_id", { count: "exact", head: true }).eq("takip_edilen_id", kullaniciId),
         supabase.from("profil_takipleri").select("takip_edilen_id", { count: "exact", head: true }).eq("takip_eden_id", kullaniciId),
         supabase.from("profil_takipleri").select("takip_eden_id").eq("takip_eden_id", uid).eq("takip_edilen_id", kullaniciId).maybeSingle(),
-        supabase.from("profil_anlatim_itibari").select("anlatim_sayisi, oy_sayisi, faydali_sayisi, yetersiz_sayisi, yanlis_sayisi, guven_yuzdesi, rozet, olumsuz_rozet, rozet_seviyesi, askidaki_rozet, son_donem_oy, son_donem_guven_yuzdesi").eq("kullanici_id", kullaniciId).maybeSingle(),
       ]);
+      let itibarSonucu = await supabase.from("profil_anlatim_itibari").select("anlatim_sayisi, oy_sayisi, faydali_sayisi, yetersiz_sayisi, yanlis_sayisi, guven_yuzdesi, rozet, olumsuz_rozet, rozet_seviyesi, askidaki_rozet, son_donem_oy, son_donem_guven_yuzdesi").eq("kullanici_id", kullaniciId).maybeSingle();
+      if (itibarSonucu.error?.code === "42703") {
+        itibarSonucu = await supabase.from("profil_anlatim_itibari").select("anlatim_sayisi, oy_sayisi, faydali_sayisi, yetersiz_sayisi, yanlis_sayisi, guven_yuzdesi, rozet, olumsuz_rozet").eq("kullanici_id", kullaniciId).maybeSingle();
+      }
       if (!aktif) return;
       if (profilSonucu.error || soruSonucu.error || anlatimSonucu.error) { setHata("Profil yüklenemedi. Biraz sonra tekrar dene."); setYukleniyor(false); return; }
       if (!profilSonucu.data) { setHata("Bu kullanıcı profili bulunamadı."); setYukleniyor(false); return; }
@@ -121,8 +125,8 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
   return <main data-app-theme="light" className="mx-auto min-h-dvh min-w-0 w-full max-w-2xl overflow-x-hidden px-4 pt-4 pb-28 text-slate-100 sm:px-6">
     {yukleniyor ? <p className="py-16 text-center text-slate-400">Profil yükleniyor…</p> : hata && !profil ? <p role="alert" className="rounded-2xl border border-rose-300/20 bg-rose-300/10 p-5 text-rose-200">{hata}</p> : profil && <>
       <header className="flex items-center gap-5 py-5 sm:gap-10">
-        <span className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-blue-500 bg-slate-800 text-3xl font-bold text-white sm:h-32 sm:w-32">
-          {profil.avatar_url ? <img src={profil.avatar_url} alt={`${profil.takma_ad ?? "Kullanıcı"} profil fotoğrafı`} className="h-full w-full object-cover" /> : profil.takma_ad?.[0]?.toLocaleUpperCase("tr-TR") ?? "?"}
+        <span className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-blue-500 bg-slate-800 text-3xl font-bold text-white sm:h-32 sm:w-32">
+          {profil.avatar_url ? <Image src={profil.avatar_url} alt={`${profil.takma_ad ?? "Kullanıcı"} profil fotoğrafı`} fill sizes="128px" unoptimized className="object-cover" /> : profil.takma_ad?.[0]?.toLocaleUpperCase("tr-TR") ?? "?"}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-3"><h1 className="truncate text-xl font-semibold">{profil.ad || "İsimsiz"}</h1>{itibar?.rozet && <button type="button" onClick={() => sekmeyeGit("rozetler")} title={`${itibar.rozet} rozeti`} aria-label={`${itibar.rozet} rozeti, rozetleri gör`} className="-m-1 rounded-full p-1 hover:bg-white/5"><RozetGorseli seviye={ROZETLER.indexOf(itibar.rozet) + 1} boyut={26} /></button>}{benimProfilim && <span className="rounded-full bg-white/5 px-3 py-1 text-xs text-slate-400">Profilim</span>}</div>

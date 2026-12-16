@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { cihazKimliginiOku, cihazKimliginiSakla, dmKimliginiKurtar, yeniDmKimligiOlustur } from "@/lib/dm-encryption";
 import type { DmKeyBackup } from "@/lib/dm-encryption";
@@ -8,6 +9,7 @@ import type { DmKeyBackup } from "@/lib/dm-encryption";
 type Durum = "yukleniyor" | "kurulum" | "kilitli" | "hazir" | "hata";
 
 export default function SifrelemeAyarlari() {
+  const router = useRouter();
   const [userId, setUserId] = useState("");
   const [durum, setDurum] = useState<Durum>("yukleniyor");
   const [parola, setParola] = useState("");
@@ -19,7 +21,7 @@ export default function SifrelemeAyarlari() {
     let aktif = true;
     void (async () => {
       const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) { location.href = "/giris"; return; }
+      if (!auth.user) { router.replace("/giris"); return; }
       const uid = auth.user.id;
       if (aktif) setUserId(uid);
       const [publicResult, backupResult] = await Promise.all([
@@ -36,7 +38,7 @@ export default function SifrelemeAyarlari() {
       } catch (error) { setDurum("hata"); setMesaj(error instanceof Error ? error.message : "Bu cihaz şifreleme anahtarını açamadı."); }
     })();
     return () => { aktif = false; };
-  }, []);
+  }, [router]);
 
   async function kur(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

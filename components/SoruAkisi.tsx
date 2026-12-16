@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { DERSLER, DERS_LISTESI } from "@/lib/dersler";
@@ -77,10 +77,10 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   const adet = sayfa.anahtar === filtreAnahtari ? sayfa.adet : SAYFA_BOYUTU;
   const sorguRef = useRef({ filtreDers, filtreKonu, filtreZaman, filtreDurum, sirala, arama, adet });
 
-  function bildir(metin: string, tur: "hata" | "bilgi" = "hata") {
+  const bildir = useCallback((metin: string, tur: "hata" | "bilgi" = "hata") => {
     setMesaj(metin);
     setMesajTuru(tur);
-  }
+  }, []);
 
   // Runs an action once at a time per key, so a fast double tap can't
   // post the same question twice or send two votes.
@@ -120,7 +120,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
     return () => clearTimeout(zamanlayici);
   }, [mesaj, mode]);
   
-  async function verileriGetir() {
+  const verileriGetir = useCallback(async () => {
     const istekNo = ++istekNoRef.current;
     const kisitSorgusu = supabase.rpc("anlatim_kisit_durumu");
     if (mode === "create") {
@@ -206,7 +206,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
             .range(bas, son))),
       parcala(kisiIdleri, (idler) =>
         tumSatirlar<AnlatimItibari>((bas, son) =>
-          supabase.from("profil_anlatim_itibari").select("kullanici_id, rozet, olumsuz_rozet").in("kullanici_id", idler)
+          supabase.from("profil_anlatim_itibari").select("kullanici_id, anlatim_sayisi, oy_sayisi, faydali_sayisi, yetersiz_sayisi, yanlis_sayisi, guven_yuzdesi, rozet, olumsuz_rozet").in("kullanici_id", idler)
             .order("kullanici_id")
             .range(bas, son))),
     ]);
@@ -234,7 +234,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
         kaydedilenler: new Set(k.data.map((x) => x.soru_id)),
       });
     }
-  }
+  }, [bildir, mode]);
 
   async function kaydetDegistir(soruId: string) {
     if (!benimId) {
@@ -314,7 +314,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
       if (yenilemeZamani) clearTimeout(yenilemeZamani);
       if (kanal) void supabase.removeChannel(kanal);
     };
-  }, [router]);
+  }, [router, verileriGetir]);
 
   // First load, filter changes and "load more". Short delay while typing.
   useEffect(() => {
@@ -325,7 +325,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
     sonAramaRef.current = arama;
     const zamanlayici = setTimeout(() => void verileriGetir(), bekle);
     return () => clearTimeout(zamanlayici);
-  }, [benimId, filtreDers, filtreKonu, filtreZaman, filtreDurum, sirala, arama, adet]);
+  }, [benimId, filtreDers, filtreKonu, filtreZaman, filtreDurum, sirala, arama, adet, verileriGetir]);
 
   async function soruEkle() {
     await tekSeferde("soru-ekle", async () => {
