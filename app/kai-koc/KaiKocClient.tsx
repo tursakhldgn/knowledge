@@ -313,8 +313,8 @@ export default function KaiKocPage() {
       </main>
 
       {girisVar && (
-        <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 px-4 lg:bottom-6">
-          <div className="mx-auto w-full max-w-2xl md:max-w-4xl lg:max-w-6xl">
+        <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 px-4 lg:bottom-6 lg:left-[max(2.5rem,calc((100vw-80rem)/2+2.5rem))] lg:right-auto lg:w-[min(54rem,calc(100vw-26rem))] lg:px-0">
+          <div className="mx-auto w-full max-w-2xl md:max-w-4xl lg:mx-0 lg:max-w-none">
             {hata && <p role="alert" className="mb-2 rounded-2xl border border-rose-400/30 bg-rose-950/80 px-4 py-2.5 text-sm text-rose-100 backdrop-blur">{hata}</p>}
 
             <div className="mb-2 flex items-center gap-2 px-1">
