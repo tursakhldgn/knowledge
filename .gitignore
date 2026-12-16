@@ -20,6 +20,9 @@
 # production
 /build
 
+# copied from node_modules by scripts/ocr-dosyalari.mjs
+/public/ocr/
+
 # misc
 .DS_Store
 *.pem

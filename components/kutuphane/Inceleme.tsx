@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FiLoader, FiSearch, FiX } from "react-icons/fi";
 import { KaiTuyu } from "@/components/KaiTuyu";
 import { supabase } from "@/lib/supabase";
 import type { Dosya } from "@/lib/kutuphane/depo";
-import { anahtarKelimeler, aramaGruplari, AZAMI_SAYFA, pdfMetni } from "@/lib/kutuphane/inceleme";
+import { anahtarKelimeler, aramaGruplari, pdfMetni } from "@/lib/kutuphane/inceleme";
+import { AZAMI_OCR_SAYFASI, ocrMetni } from "@/lib/kutuphane/ocr";
 import { gorselMi } from "./ortak";
 
 type Anlatim = {
@@ -53,23 +54,30 @@ export default function Inceleme({ d }: { d: Dosya }) {
   const [sonuc, setSonuc] = useState<Sonuc | null>(null);
   const [mesgul, setMesgul] = useState(false);
   const [mesaj, setMesaj] = useState("");
+  const [ilerleme, setIlerleme] = useState("");
+  const iptal = useRef<AbortController | null>(null);
+  // Closing the file stops a reading that is still running.
+  useEffect(() => () => iptal.current?.abort(), []);
 
   async function incele() {
     setMesgul(true);
     setMesaj("");
+    setIlerleme("");
+    const denetim = new AbortController();
+    iptal.current = denetim;
     try {
-      const metin = d.uzanti === "pdf" ? await pdfMetni(d.icerik) : d.metin;
-      if (!metin.trim()) {
-        setMesaj(gorselMi(d) ? "Fotoğraflardaki yazı henüz okunamıyor. PDF, Word (.docx) ya da metin dosyası incelenebilir."
-          : d.uzanti === "pdf" ? `Bu PDF'in ${AZAMI_SAYFA} sayfaya kadar olan kısmında okunabilir yazı yok. Taranmış ya da fotoğraftan yapılmış olabilir.`
-          : "Bu dosyadan yazı okunamadı. PDF, Word (.docx) ya da metin dosyası incelenebilir.");
-        return;
+      let metin = d.uzanti === "pdf" ? await pdfMetni(d.icerik) : d.metin;
+      // A photo, or a PDF made of page pictures: read the letters in the image.
+      if (gorselMi(d) || (d.uzanti === "pdf" && (metin.match(/\p{L}/gu)?.length ?? 0) < 40)) {
+        setIlerleme("Yazı tanıma hazırlanıyor…");
+        metin = await ocrMetni(d.icerik, d.uzanti === "pdf",
+          (sayfa, toplam) => setIlerleme(toplam > 1 ? `Sayfa ${sayfa}/${toplam} okunuyor…` : "Fotoğraftaki yazı okunuyor…"), denetim.signal);
       }
       const bulunan = anahtarKelimeler(d.ad, metin);
-      if (bulunan.length) setKelimeler(bulunan);
-      else setMesaj("Bu dosyada aramaya yetecek kelime bulunamadı.");
+      if (metin.trim() && bulunan.length) setKelimeler(bulunan);
+      else setMesaj("Bu dosyada okunabilir yazı bulunamadı. Daha net, düz çekilmiş bir sayfa dene. El yazısı çoğu zaman okunamaz.");
     } catch {
-      setMesaj("Dosya okunamadı. Şifreli ya da bozuk olabilir.");
+      if (!denetim.signal.aborted) setMesaj("Dosya okunamadı. İnternetini kontrol edip tekrar dene; dosya şifreli ya da bozuk da olabilir.");
     } finally {
       setMesgul(false);
     }
@@ -96,8 +104,12 @@ export default function Inceleme({ d }: { d: Dosya }) {
       {!kelimeler && (
         <button type="button" className={`${dugme} bg-white/5 hover:bg-white/10`} disabled={mesgul} onClick={() => void incele()}>
           {mesgul ? <FiLoader aria-hidden="true" className="animate-spin" /> : <KaiTuyu className="h-5 w-5" />}
-          {mesgul ? "Dosya okunuyor…" : "KAI ile incele"}
+          {mesgul ? ilerleme || "Dosya okunuyor…" : "KAI ile incele"}
         </button>
+      )}
+
+      {mesgul && !kelimeler && ilerleme && (
+        <p className="text-center text-xs leading-5 text-slate-400">Taranmış sayfalar cihazında okunuyor; ilk seferde biraz uzun sürebilir. En fazla ilk {AZAMI_OCR_SAYFASI} sayfaya bakılır.</p>
       )}
 
       {kelimeler && (

@@ -16,7 +16,7 @@ const DOLGU = new Set(("ama ancak artik asagidaki ayni bazi bazen belki ben biri
   "zaten sayfa bolum unite konu ornek cevap cozum asagida yukarida verilen bulunuz hesaplayiniz hangisi " +
   "kactir bulunur bulunan alma olduguna gosterir denir edilir eder yer alan arasinda uzerinde sonucu seklinde the and for with that " +
   "this are from was you your not can has have img image jpg jpeg png pdf txt docx doc whatsapp screenshot " +
-  "ekran goruntusu dosya yeni kopya ders notu notlar notlari defter knowledge").split(" "));
+  "ekran goruntusu toplami degeri buyuk kucuk farkli alabilecegi asagidakilerden olabilir birer dosya yeni kopya ders notu notlar notlari defter knowledge").split(" "));
 
 const sade = (s: string) => s.replace(/[çğıöşüâîû]/g, (c) => "cgiosuaiu"["çğıöşüâîû".indexOf(c)]);
 const kelimelere = (s: string) => s.toLocaleLowerCase("tr").match(/\p{L}{3,}/gu) ?? [];
@@ -26,7 +26,7 @@ export function anahtarKelimeler(ad: string, metin: string): string[] {
   const kokler = new Map<string, { puan: number; bicim: string }>();
   const ekle = (kelime: string, puan: number) => {
     const duz = sade(kelime);
-    if (kelime.length > 30 || DOLGU.has(duz)) return;
+    if (kelime.length > 30 || DOLGU.has(duz) || !/[aeiou]/.test(duz)) return;
     // The first five letters, as in the database search: "türev" and "türevi" count as one word.
     const kok = duz.slice(0, 5);
     const eski = kokler.get(kok);
@@ -36,7 +36,9 @@ export function anahtarKelimeler(ad: string, metin: string): string[] {
       if (kelime.length < eski.bicim.length) eski.bicim = kelime;
     }
   };
-  for (const k of kelimelere(metin.slice(0, AZAMI_METIN))) ekle(k, 1);
+  // Answer choice lines ("A) 10 B) 12 C) 14") say nothing about the topic and are often misread.
+  const govde = metin.slice(0, AZAMI_METIN).split("\n").filter((satir) => !/[CD] ?\).*[DE] ?\)/.test(satir)).join("\n");
+  for (const k of kelimelere(govde)) ekle(k, 1);
   // Words in the file name say what the file is about.
   for (const k of kelimelere(ad.replace(/\.[a-z0-9]+$/i, ""))) ekle(k, 3);
   return [...kokler.values()].sort((a, b) => b.puan - a.puan).slice(0, AZAMI_KELIME).map((x) => x.bicim);
