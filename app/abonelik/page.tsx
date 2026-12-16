@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 const PAKETLER = [
-  { id: "free", ad: "Free", fiyat: "0 TL", ozellikler: ["Soru sor, anlatım yaz", "Oylama, sıralama ve mesajlaşma", "KAI Koç yok"] },
-  { id: "standart", ad: "Standart", fiyat: "50 TL / ay", ozellikler: ["Free’deki her şey", "KAI Koç: günde 10 soru"] },
-  { id: "pro", ad: "Pro", fiyat: "100 TL / ay", ozellikler: ["Free’deki her şey", "KAI Koç: günde 30 soru"] },
+  { id: "free", ad: "Free", fiyat: "0 TL", ozellikler: ["Soru sor, anlatım yaz", "Oylama, sıralama ve mesajlaşma", "KAI Koç: topluluk araması (sınırsız)"] },
+  { id: "standart", ad: "Standart", fiyat: "50 TL / ay", ozellikler: ["Free’deki her şey", "Yeni özellikler yakında"] },
+  { id: "pro", ad: "Pro", fiyat: "100 TL / ay", ozellikler: ["Free’deki her şey", "Yeni özellikler yakında"] },
 ];
 
 export default function Abonelik() {

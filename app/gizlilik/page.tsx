@@ -40,7 +40,7 @@ export default function GizlilikSayfasi() {
           <li><strong>Profil bilgileri:</strong> adın, kullanıcı adın, biyografin ve profil fotoğrafın (eklediysen).</li>
           <li><strong>Paylaştığın içerikler:</strong> soruların, anlatımların, verdiğin oylar, kaydettiğin sorular (yalnızca sen görürsün), takip ettiğin kişiler, gönderdiğin şikâyetler, itirazlar ve geri bildirimler ile engellediğin kullanıcılar.</li>
           <li><strong>Özel mesajlar:</strong> mesajlarının içeriği uçtan uca şifrelenir; sunucularımızda yalnızca okunamaz (şifreli) hâli tutulur ve biz içeriğini göremeyiz. Tek istisna, bir mesajı şikâyet etmendir: o mesajın okunabilir metni incelenmek üzere yöneticiye iletilir ve şikâyet kaydında saklanır. Mesajın kime ve ne zaman gönderildiği, okunma zamanı, engelleme kayıtları ile şifreleme için gereken açık anahtarın ve kurtarma parolanla kilitlenmiş anahtar yedeğin saklanır.</li>
-          <li><strong>KAI Koç:</strong> yazdığın soru metni ve yüklediğin soru fotoğrafı, güvenlik denetimi ve cevap üretimi için OpenAI’a gönderilir. Bu içerikleri kendi sunucularımızda saklamayız; yalnızca kullanım sınırını uygulamak için istek zamanını kaydederiz.</li>
+          <li><strong>KAI Koç:</strong> yazdığın soru metni, Knowledge’daki soru ve anlatımlar içinde aranır; yapay zekâ hizmetine gönderilmez ve kendi sunucularımızda saklanmaz. Aramada sonuç çıkmazsa ve bu özellik açıksa “İnternette ara”yı seçtiğinde soru metnin bir arama hizmetine (Brave Search) gönderilir; adın, e-postan ya da hesap bilgilerin gönderilmez. Günlük hak sınırını uygulamak için yalnızca bu internet aramasının zamanını kaydederiz.</li>
           <li><strong>Abonelik:</strong> paketin ve bitiş tarihi.</li>
           <li><strong>Kütüphanem:</strong> eklediğin dosyalar yalnızca cihazındaki tarayıcıda saklanır; sunucularımıza ya da yapay zekâ hizmetine gönderilmez.</li>
           <li><strong>Kullanım bilgileri:</strong> bildirimlerin, çevrimiçi ve “yazıyor” durumu (yalnızca anlık gösterilir, kaydedilmez) ve oturumunu açık tutmak için gereken zorunlu çerezler.</li>
@@ -55,7 +55,7 @@ export default function GizlilikSayfasi() {
           <li>Hukuki bir uyuşmazlıkta hakkımızı kullanmak veya korumak: <em>bir hakkın tesisi, kullanılması veya korunması</em> (KVKK m. 5/2-e).</li>
           <li>Yasal bir talep ya da yükümlülük olduğunda yetkili kurumlara bilgi vermek: <em>hukuki yükümlülüğün yerine getirilmesi</em> (KVKK m. 5/2-ç).</li>
         </ul>
-        <p>Özel nitelikli kişisel veri (sağlık, din, etnik köken vb.) istemiyoruz. Lütfen soru, anlatım, profilinde ve KAI Koç’a yüklediğin fotoğraflarda bu tür bilgileri ya da telefon numarası gibi iletişim bilgilerini paylaşma.</p>
+        <p>Özel nitelikli kişisel veri (sağlık, din, etnik köken vb.) istemiyoruz. Lütfen soru, anlatım, profilinde ve KAI Koç’ta arattığın metinde bu tür bilgileri ya da telefon numarası gibi iletişim bilgilerini paylaşma.</p>
       </Bolum>
 
       <Bolum baslik="4. Verilerin nasıl toplanıyor?">
@@ -66,8 +66,8 @@ export default function GizlilikSayfasi() {
         <p>Verilerini satmıyoruz ve reklam amacıyla kimseyle paylaşmıyoruz.</p>
         <p><strong>Diğer kullanıcılar:</strong> kullanıcı adın, adın, profil fotoğrafın, biyografin, soruların, anlatımların ve aldığın oylar uygulamadaki diğer kullanıcılara görünür. E-posta adresin ve doğum yılın kimseye gösterilmez.</p>
         <p><strong>Yönetici:</strong> topluluğu korumak için şikâyet edilen içerikleri ve itirazları inceler; içeriği kaldırabilir, hesabı askıya alabilir veya silebilir.</p>
-        <p><strong>Hizmet sağlayıcılar:</strong> Supabase (veritabanı, giriş sistemi, dosya depolama ve hesap e-postaları), Vercel (uygulamanın yayınlanması) ve OpenAI (KAI Koç) ve tercih edersen Google ile giriş için Google. Apple ile girişi tercih edersen Apple. Bu şirketlerin sunucuları yurt dışında bulunabilir.</p>
-        <p><strong>Yapay zekâ verileri:</strong> OpenAI gönderilen içerikleri kendi koşullarına göre işler ve bir süre saklayabilir. KAI Koç’a kişisel, özel veya gizli bilgi girme.</p>
+        <p><strong>Hizmet sağlayıcılar:</strong> Supabase (veritabanı, giriş sistemi, dosya depolama ve hesap e-postaları), Vercel (uygulamanın yayınlanması), KAI Koç’ta “İnternette ara”yı seçersen Brave Search ve tercih edersen Google ile giriş için Google. Apple ile girişi tercih edersen Apple. Bu şirketlerin sunucuları yurt dışında bulunabilir.</p>
+        <p><strong>İnternet araması:</strong> “İnternette ara” sonuçları dış sitelerdir; bu sitelerin içeriğini Knowledge denetlemez. KAI Koç’ta arattığın metne kişisel, özel veya gizli bilgi yazma.</p>
         <p><strong>Yurt dışına aktarım:</strong> bu nedenle verilerin yurt dışına aktarılmaktadır. Bu aktarım KVKK m. 9 kapsamında, Kişisel Verileri Koruma Kurulu tarafından ilan edilen standart sözleşmeler yoluyla sağlanan uygun güvencelere dayanılarak yapılır.</p>
         <p><strong>Yetkili kurumlar:</strong> yalnızca kanunen zorunlu olduğunda, yetkili kamu kurum ve kuruluşlarıyla paylaşılır.</p>
       </Bolum>

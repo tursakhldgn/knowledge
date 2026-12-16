@@ -100,6 +100,19 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
     }
   }
 
+  // KAI Koç can send a question here already filled in (?baslik=...&ders=...).
+  useEffect(() => {
+    if (mode !== "create") return;
+    const p = new URLSearchParams(window.location.search);
+    const b = p.get("baslik");
+    const d = p.get("ders");
+    // The address bar is only readable in the browser, so the fields are filled after the first render.
+    queueMicrotask(() => {
+      if (b) setBaslik(b.slice(0, 200));
+      if (d && DERSLER[d]) { setDers(d); setKonu(DERSLER[d][0]); }
+    });
+  }, [mode]);
+
   // Messages on the feed pages show as a toast and fade after a few seconds.
   useEffect(() => {
     if (!mesaj || mode === "create") return;

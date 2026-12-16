@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { DERS_LISTESI } from "@/lib/dersler";
 import { KaiTuyu } from "@/components/KaiTuyu";
 
-const MAKS_KENAR = 1600;
+const MAKS_METIN = 500;
 
 // {ad} yerine kullanıcının takma adı gelir. Her gün listeden bir cümle seçilir.
 const KARSILAMALAR = [
@@ -26,43 +26,53 @@ function bugununKarsilamasi(ad: string): string {
   return KARSILAMALAR[gunNo % KARSILAMALAR.length].replace("{ad}", ad || "şampiyon");
 }
 
-function gorseliKucult(dosya: File): Promise<string> {
-  return new Promise((coz, reddet) => {
-    const adres = URL.createObjectURL(dosya);
-    const resim = new window.Image();
-    resim.onload = () => {
-      const oran = Math.min(1, MAKS_KENAR / Math.max(resim.width, resim.height));
-      const tuval = document.createElement("canvas");
-      tuval.width = Math.round(resim.width * oran);
-      tuval.height = Math.round(resim.height * oran);
-      const baglam = tuval.getContext("2d");
-      if (!baglam) { URL.revokeObjectURL(adres); reddet(new Error("canvas")); return; }
-      baglam.fillStyle = "#ffffff";
-      baglam.fillRect(0, 0, tuval.width, tuval.height);
-      baglam.drawImage(resim, 0, 0, tuval.width, tuval.height);
-      URL.revokeObjectURL(adres);
-      coz(tuval.toDataURL("image/jpeg", 0.85));
-    };
-    resim.onerror = () => { URL.revokeObjectURL(adres); reddet(new Error("resim")); };
-    resim.src = adres;
-  });
-}
+type Anlatim = {
+  soru_id: string; soru_baslik: string; soru_ders: string; soru_konu: string;
+  anlatim_id: string; anlatim_icerik: string; yazar: string | null; rozet: string | null;
+  faydali: number; yetersiz: number; yanlis: number; eslesme: number;
+};
+type Cevapsiz = { soru_id: string; soru_baslik: string; soru_ders: string; soru_konu: string; eslesme: number };
+type Internet = { baslik: string; adres: string; ozet: string; site: string };
+type Sorulan = { metin: string; ders: string };
+type Sonuc = { anlatimlar: Anlatim[]; cevapsizlar: Cevapsiz[]; internetAcik: boolean };
 
-type Sorulan = { metin: string; gorsel: string; ders: string };
+const kart = "rounded-3xl border border-white/10 bg-slate-900/70 p-4 backdrop-blur";
+const ikincil = "inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 px-4 text-sm font-semibold text-slate-200 transition hover:bg-white/10 disabled:opacity-50";
+
+function AnlatimKarti({ a }: { a: Anlatim }) {
+  const [acik, setAcik] = useState(false);
+  const uzun = a.anlatim_icerik.length > 360 || a.anlatim_icerik.split("\n").length > 6;
+  return (
+    <article className={kart}>
+      <p className="text-xs font-medium text-blue-200">{a.soru_ders} · {a.soru_konu}</p>
+      <h3 className="mt-1 text-base font-semibold leading-snug [overflow-wrap:anywhere]">{a.soru_baslik}</h3>
+      <p className={`mt-3 whitespace-pre-wrap break-words leading-7 text-slate-200 ${acik || !uzun ? "" : "line-clamp-6"}`}>{a.anlatim_icerik}</p>
+      {uzun && <button type="button" onClick={() => setAcik(!acik)} className="mt-1 text-sm font-semibold text-blue-300">{acik ? "Daha az göster" : "Devamını oku"}</button>}
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+        <span>{a.yazar ? `@${a.yazar.replace(/^@/, "")}` : "Bir öğrenci"}</span>
+        {a.rozet && <span className="rounded-full bg-amber-400/15 px-2 py-0.5 font-semibold text-amber-300">{a.rozet}</span>}
+        {a.faydali + a.yetersiz + a.yanlis > 0
+          ? <span>{a.faydali} kişi faydalı buldu{a.yanlis > 0 ? ` · ${a.yanlis} yanlış bilgi işareti` : ""}</span>
+          : <span>Henüz oylanmadı</span>}
+        <span>%{a.eslesme} eşleşme</span>
+      </div>
+      <Link href={`/sorular?soru=${a.soru_id}&anlatim=${a.anlatim_id}`} className="mt-3 inline-block text-sm font-semibold text-blue-300">Soruyu ve diğer anlatımları aç</Link>
+    </article>
+  );
+}
 
 export default function KaiKocPage() {
   const [oturumKontrolu, setOturumKontrolu] = useState(true);
   const [girisVar, setGirisVar] = useState(false);
   const [metin, setMetin] = useState("");
   const [ders, setDers] = useState("");
-  const [gorsel, setGorsel] = useState("");
   const [yukleniyor, setYukleniyor] = useState(false);
   const [sorulan, setSorulan] = useState<Sorulan | null>(null);
-  const [cevap, setCevap] = useState("");
+  const [sonuc, setSonuc] = useState<Sonuc | null>(null);
+  const [internet, setInternet] = useState<Internet[] | null>(null);
+  const [internetYukleniyor, setInternetYukleniyor] = useState(false);
   const [hata, setHata] = useState("");
-  const [kopyalandi, setKopyalandi] = useState(false);
   const [karsilama, setKarsilama] = useState("");
-  const dosyaGirdisi = useRef<HTMLInputElement>(null);
   const yazmaAlani = useRef<HTMLTextAreaElement>(null);
   const sohbetSonu = useRef<HTMLDivElement>(null);
 
@@ -90,97 +100,57 @@ export default function KaiKocPage() {
     alan.style.height = `${Math.min(alan.scrollHeight, 128)}px`;
   }, [metin]);
 
-  async function dosyaSecildi(olay: React.ChangeEvent<HTMLInputElement>) {
-    const dosya = olay.target.files?.[0];
-    olay.target.value = "";
-    if (!dosya) return;
-    if (!dosya.type.startsWith("image/")) { setHata("Lütfen bir görsel seç."); return; }
-    try {
-      setGorsel(await gorseliKucult(dosya));
-      setHata("");
-    } catch {
-      setHata("Görsel açılamadı. Başka bir fotoğraf dene.");
-    }
+  async function istekAt(govde: Record<string, unknown>) {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) { setGirisVar(false); return null; }
+    const yanit = await fetch("/api/kai-koc", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify(govde),
+    });
+    const sonuc = (await yanit.json().catch(() => ({}))) as Record<string, unknown> & { hata?: string };
+    if (!yanit.ok) throw new Error(sonuc.hata ?? "Bir şeyler ters gitti. Tekrar dene.");
+    return sonuc;
   }
 
-  async function cozdur() {
+  async function ara() {
     if (yukleniyor) return;
-    if (!metin.trim() && !gorsel) { setHata("Soruyu yaz ya da fotoğrafını ekle."); return; }
-    const gonderilen: Sorulan = { metin: metin.trim(), gorsel, ders };
+    const temiz = metin.trim();
+    if (temiz.length < 3) { setHata("Sorunu birkaç kelimeyle yaz."); return; }
     setYukleniyor(true);
     setHata("");
-    setCevap("");
-    setSorulan(gonderilen);
+    setSonuc(null);
+    setInternet(null);
+    setSorulan({ metin: temiz, ders });
     setMetin("");
-    setGorsel("");
     setTimeout(() => sohbetSonu.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 50);
     try {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) { setGirisVar(false); return; }
-      const yanit = await fetch("/api/kai-koc", {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify(gonderilen),
-      });
-      if (!yanit.ok) {
-        const sonuc = (await yanit.json().catch(() => ({}))) as { hata?: string };
-        setHata(sonuc.hata ?? "Bir şeyler ters gitti. Tekrar dene.");
-        // Soru kaybolmasın: yazı alanına geri koy.
-        setMetin(gonderilen.metin);
-        setGorsel(gonderilen.gorsel);
-        setSorulan(null);
-        return;
-      }
-      if (!yanit.body) throw new Error("Yanıt akışı başlatılamadı. Tekrar dene.");
-
-      const okuyucu = yanit.body.getReader();
-      const cozkodlayici = new TextDecoder();
-      let kalan = "";
-      let biriken = "";
-      const blokIsle = (blok: string) => {
-        const hamVeri = blok.split(/\r?\n/)
-          .filter((satir) => satir.startsWith("data:"))
-          .map((satir) => satir.slice(5).trimStart())
-          .join("\n");
-        if (!hamVeri || hamVeri === "[DONE]") return;
-        const parcaliYanit = JSON.parse(hamVeri) as { text?: string; hata?: string };
-        if (parcaliYanit.hata) throw new Error(parcaliYanit.hata);
-        if (parcaliYanit.text) {
-          biriken += parcaliYanit.text;
-          setCevap(biriken);
-        }
-      };
-
-      while (true) {
-        const { done, value } = await okuyucu.read();
-        if (done) break;
-        kalan += cozkodlayici.decode(value, { stream: true });
-        const bloklar = kalan.split(/\r?\n\r?\n/);
-        kalan = bloklar.pop() ?? "";
-        for (const blok of bloklar) blokIsle(blok);
-      }
-      kalan += cozkodlayici.decode();
-      if (kalan.trim()) blokIsle(kalan);
-      if (!biriken.trim()) throw new Error("KAI Koç boş cevap döndürdü. Tekrar dene.");
+      const s = await istekAt({ metin: temiz, ders });
+      if (s) setSonuc(s as unknown as Sonuc);
+      else setSorulan(null);
       setTimeout(() => sohbetSonu.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 50);
-    } catch (error) {
-      setHata(error instanceof Error ? error.message : "Bağlantı hatası. İnternetini kontrol edip tekrar dene.");
-      setMetin(gonderilen.metin);
-      setGorsel(gonderilen.gorsel);
+    } catch (e) {
+      setHata(e instanceof Error ? e.message : "Bağlantı hatası. İnternetini kontrol edip tekrar dene.");
+      setMetin(temiz);
       setSorulan(null);
     } finally {
       setYukleniyor(false);
     }
   }
 
-  async function kopyala() {
+  async function internetteAra() {
+    if (!sorulan || internetYukleniyor) return;
+    setInternetYukleniyor(true);
+    setHata("");
     try {
-      await navigator.clipboard.writeText(cevap);
-      setKopyalandi(true);
-      setTimeout(() => setKopyalandi(false), 2000);
-    } catch {
-      setHata("Kopyalanamadı.");
+      const s = await istekAt({ metin: sorulan.metin, ders: sorulan.ders, internet: true });
+      if (s) setInternet((s.internet as Internet[]) ?? []);
+      setTimeout(() => sohbetSonu.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 50);
+    } catch (e) {
+      setHata(e instanceof Error ? e.message : "Bağlantı hatası. İnternetini kontrol edip tekrar dene.");
+    } finally {
+      setInternetYukleniyor(false);
     }
   }
 
@@ -188,12 +158,14 @@ export default function KaiKocPage() {
     // Bilgisayarda Enter gönderir, Shift+Enter yeni satır açar. Telefonda Enter yeni satırdır.
     if (olay.key === "Enter" && !olay.shiftKey && window.matchMedia("(pointer: fine)").matches) {
       olay.preventDefault();
-      void cozdur();
+      void ara();
     }
   }
 
   const sohbetVar = !!sorulan;
-  const gonderilebilir = (!!metin.trim() || !!gorsel) && !yukleniyor;
+  const gonderilebilir = metin.trim().length >= 3 && !yukleniyor;
+  const bulundu = !!sonuc && sonuc.anlatimlar.length > 0;
+  const sorBaglantisi = sorulan ? `/soru-ekle?baslik=${encodeURIComponent(sorulan.metin.slice(0, 200))}${sorulan.ders ? `&ders=${encodeURIComponent(sorulan.ders)}` : ""}` : "/soru-ekle";
 
   return (
     <>
@@ -208,44 +180,86 @@ export default function KaiKocPage() {
           <div className="flex flex-1 flex-col items-center justify-center pb-40 text-center">
             <KaiTuyu className="h-14 w-14" />
             <h1 className="mt-6 text-3xl font-light tracking-tight sm:text-4xl">KAI Koç</h1>
-            <p className="mt-3 max-w-sm text-slate-300">Yapamadığın soruyu yükle, yapay zekâdan anında çözüm al. Başlamak için giriş yapmalısın.</p>
+            <p className="mt-3 max-w-sm text-slate-300">Takıldığın soruyu yaz, toplulukta çözülmüş benzerlerini bulalım. Başlamak için giriş yapmalısın.</p>
             <Link href="/giris" className="mt-6 rounded-full bg-blue-600 px-6 py-3 font-semibold text-on-accent transition hover:bg-blue-500">Giriş / Kayıt</Link>
           </div>
         ) : !sohbetVar ? (
           <div className="flex flex-1 flex-col items-center justify-center pb-40 text-center">
             <KaiTuyu className="h-14 w-14" />
             <h1 className="mt-6 min-h-[2.5rem] max-w-xl text-3xl font-light leading-tight tracking-tight sm:text-5xl">{karsilama}</h1>
-            <p className="mt-4 text-sm text-slate-400">Sorunun fotoğrafını ekle ya da yaz, adım adım çözelim.</p>
-            <Link href="/abonelik" className="mt-5 rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold text-slate-200 hover:border-white/30">Paketler</Link>
-            <p className="mt-2 text-xs text-slate-500">KAI bir yapay zekâdır, hata yapabilir.</p>
+            <p className="mt-4 max-w-sm text-sm text-slate-400">Sorunu yaz. Öğrencilerin çözdüğü, en çok beğenilen anlatımları senin için bulayım.</p>
+            <p className="mt-2 max-w-sm text-xs text-slate-500">Cevaplar yapay zekâdan değil, topluluktan gelir. Oyları ve rozeti kontrol et.</p>
           </div>
         ) : (
-          <div className="flex-1 space-y-8 pb-56 lg:pb-44">
+          <div className="flex-1 space-y-6 pb-56 lg:pb-44">
             <div className="flex justify-end">
               <div className="max-w-[85%] space-y-2 rounded-3xl rounded-br-lg bg-white/10 px-4 py-3">
-                {sorulan.gorsel && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={sorulan.gorsel} alt="Gönderdiğin soru" className="max-h-64 w-full rounded-2xl bg-white object-contain" />
-                )}
                 {sorulan.ders && <p className="text-xs font-medium text-blue-200">{sorulan.ders}</p>}
-                {sorulan.metin && <p className="whitespace-pre-wrap break-words">{sorulan.metin}</p>}
+                <p className="whitespace-pre-wrap break-words">{sorulan.metin}</p>
               </div>
             </div>
 
             <div className="flex gap-3" aria-live="polite">
               <KaiTuyu className={`mt-1 h-7 w-7 shrink-0 ${yukleniyor ? "animate-pulse" : ""}`} />
-              <div className="min-w-0 flex-1">
-                {yukleniyor && !cevap ? (
-                  <p className="pt-1.5 text-slate-400">KAI düşünüyor<span className="animate-pulse">...</span></p>
-                ) : (
+              <div className="min-w-0 flex-1 space-y-4">
+                {yukleniyor && !sonuc && <p className="pt-1.5 text-slate-400">Toplulukta aranıyor<span className="animate-pulse">...</span></p>}
+
+                {sonuc && bulundu && (
                   <>
-                    <div className="whitespace-pre-wrap break-words leading-7 text-slate-100">{cevap}</div>
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
-                      <button type="button" onClick={() => void kopyala()} className="rounded-full border border-white/15 px-4 py-2 text-sm text-slate-200 transition hover:bg-white/10">{kopyalandi ? "Kopyalandı" : "Kopyala"}</button>
-                      <Link href="/soru-ekle" className="rounded-full border border-white/15 px-4 py-2 text-sm text-slate-200 transition hover:bg-white/10">Hâlâ anlamadım, topluluğa sor</Link>
-                    </div>
-                    <p className="mt-4 text-xs text-slate-500">KAI Koç hata yapabilir. Önemli yerleri kendin de kontrol et.</p>
+                    <p className="pt-1.5 text-slate-200">Toplulukta {sonuc.anlatimlar.length} anlatım buldum. En iyisi en üstte.</p>
+                    {sonuc.anlatimlar.map((a) => <AnlatimKarti key={a.anlatim_id} a={a} />)}
+                    <p className="text-xs text-slate-500">Anlatımları öğrenciler yazdı, hata olabilir. Oylara ve rozete göre karar ver.</p>
                   </>
+                )}
+
+                {sonuc && !bulundu && (
+                  <div className={kart}>
+                    <p className="font-semibold">Toplulukta bu soruya uygun bir anlatım bulamadım.</p>
+                    <p className="mt-1 text-sm text-slate-400">Soruyu toplulukta paylaşırsan öğrenciler anlatır. Kelimeleri değiştirip yeniden de arayabilirsin.</p>
+                  </div>
+                )}
+
+                {sonuc && sonuc.cevapsizlar.length > 0 && (
+                  <div className={kart}>
+                    <p className="text-sm font-semibold">Benzer sorular henüz cevapsız</p>
+                    <ul className="mt-2 divide-y divide-white/10">
+                      {sonuc.cevapsizlar.map((c) => (
+                        <li key={c.soru_id} className="py-2">
+                          <Link href={`/sorular?soru=${c.soru_id}`} className="block text-sm text-slate-200 [overflow-wrap:anywhere] hover:text-blue-300">{c.soru_baslik}</Link>
+                          <p className="text-xs text-slate-500">{c.soru_ders} · {c.soru_konu} · İlk anlatan sen ol</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {sonuc && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link href={sorBaglantisi} className="inline-flex min-h-11 items-center justify-center rounded-full bg-blue-600 px-5 text-sm font-semibold text-on-accent transition hover:bg-blue-500">{bulundu ? "Hâlâ anlamadım, topluluğa sor" : "Soruyu topluluğa sor"}</Link>
+                    {!bulundu && sonuc.internetAcik && !internet && (
+                      <button type="button" onClick={() => void internetteAra()} disabled={internetYukleniyor} className={ikincil}>{internetYukleniyor ? "Aranıyor..." : "İnternette ara"}</button>
+                    )}
+                  </div>
+                )}
+
+                {internet && (
+                  <div className={kart}>
+                    <p className="text-sm font-semibold">İnternet sonuçları</p>
+                    {internet.length === 0 ? (
+                      <p className="mt-2 text-sm text-slate-400">İnternette de uygun bir sonuç bulamadım.</p>
+                    ) : (
+                      <ul className="mt-2 divide-y divide-white/10">
+                        {internet.map((r) => (
+                          <li key={r.adres} className="py-3">
+                            <a href={r.adres} target="_blank" rel="noopener noreferrer nofollow" className="block text-sm font-semibold text-blue-300 [overflow-wrap:anywhere]">{r.baslik || r.site}</a>
+                            <p className="text-xs text-slate-500">{r.site}</p>
+                            {r.ozet && <p className="mt-1 text-sm text-slate-300">{r.ozet}</p>}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <p className="mt-2 text-xs text-slate-500">Bunlar dış sitelerdir; içeriklerini Knowledge denetlemez. Bilmediğin sitelere kişisel bilgi girme.</p>
+                  </div>
                 )}
               </div>
             </div>
@@ -262,36 +276,25 @@ export default function KaiKocPage() {
             <div className="mb-2 flex items-center gap-2 px-1">
               <label htmlFor="kai-ders" className="sr-only">Ders</label>
               <select id="kai-ders" value={ders} onChange={(e) => setDers(e.target.value)} className="max-w-[60%] truncate rounded-full border border-white/15 bg-slate-900/80 px-3 py-1.5 text-xs text-slate-200 outline-none backdrop-blur focus:border-blue-400">
-                <option value="">Ders: KAI anlasın</option>
+                <option value="">Ders: hepsi</option>
                 {DERS_LISTESI.map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
             </div>
 
             <div className="rounded-[1.75rem] border border-white/15 bg-slate-800/70 p-2 shadow-2xl shadow-black/40 backdrop-blur-xl">
-              {gorsel && (
-                <div className="relative mb-2 ml-1 mt-1 inline-block">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={gorsel} alt="Eklenen soru fotoğrafı" className="h-20 w-20 rounded-2xl bg-white object-cover" />
-                  <button type="button" onClick={() => setGorsel("")} aria-label="Fotoğrafı kaldır" className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-black text-sm font-bold text-on-accent ring-1 ring-white/30 hover:bg-slate-800">×</button>
-                </div>
-              )}
               <div className="flex items-end gap-1">
-                <input ref={dosyaGirdisi} type="file" accept="image/*" onChange={dosyaSecildi} className="hidden" aria-label="Soru fotoğrafı seç" />
-                <button type="button" onClick={() => dosyaGirdisi.current?.click()} aria-label="Soru fotoğrafı ekle" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-200 transition hover:bg-white/10">
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="h-6 w-6"><path d="M12 5v14M5 12h14" /></svg>
-                </button>
                 <textarea
                   ref={yazmaAlani}
                   value={metin}
                   onChange={(e) => setMetin(e.target.value)}
                   onKeyDown={tusaBasildi}
-                  maxLength={4000}
+                  maxLength={MAKS_METIN}
                   rows={1}
                   aria-label="Sorunu yaz"
                   placeholder="KAI'ya Sor"
-                  className="max-h-32 min-w-0 flex-1 resize-none bg-transparent px-2 py-[0.7rem] text-base leading-6 text-slate-100 outline-none placeholder:text-slate-400"
+                  className="max-h-32 min-w-0 flex-1 resize-none bg-transparent px-3 py-[0.7rem] text-base leading-6 text-slate-100 outline-none placeholder:text-slate-400"
                 />
-                <button type="button" onClick={() => void cozdur()} disabled={!gonderilebilir} aria-label="Çözümü al" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-600 text-on-accent transition hover:bg-blue-500 disabled:bg-white/10 disabled:text-slate-500">
+                <button type="button" onClick={() => void ara()} disabled={!gonderilebilir} aria-label="Ara" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-600 text-on-accent transition hover:bg-blue-500 disabled:bg-white/10 disabled:text-slate-500">
                   {yukleniyor ? (
                     <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
                   ) : (
@@ -301,7 +304,7 @@ export default function KaiKocPage() {
               </div>
             </div>
             <p className="mt-2 px-2 text-center text-[11px] leading-4 text-slate-500">
-              KAI hata yapabilir. Sorun, yanıt için yapay zekâ sağlayıcısına gönderilir; fotoğrafta adın ya da yüzün olmasın. <Link href="/gizlilik" className="underline">Gizlilik</Link>
+              Cevaplar öğrencilerin yazdığı anlatımlardan gelir. Soru Knowledge içinde aranır; “İnternette ara”yı seçersen arama hizmetine gönderilir. <Link href="/gizlilik" className="underline">Gizlilik</Link>
             </p>
           </div>
         </div>

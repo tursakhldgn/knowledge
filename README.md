@@ -13,10 +13,11 @@ Gerekenler: Node.js, npm ve bir Supabase projesi.
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://<proje-id>.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon-anahtari>
-# KAI Koç için (cevap üretimi ve güvenlik denetimi):
-OPENAI_API_KEY=<openai-api-anahtari>
-# İsteğe bağlı: KAI Koç modelini seçer.
-OPENAI_KAI_KOC_MODEL=gpt-6.1-terra
+# İsteğe bağlı: KAI Koç'ta topluluktan sonuç çıkmazsa "İnternette ara" yedeğini açar.
+# Anahtar yoksa yedek kapalı kalır; KAI Koç yine topluluktan çalışır.
+BRAVE_SEARCH_API_KEY=<brave-search-anahtari>
+# İsteğe bağlı: tüm kullanıcılar için günlük internet araması üst sınırı (varsayılan 300).
+KAI_WEB_GUNLUK_GENEL=300
 # YouTube video analizi için:
 GEMINI_API_KEY=<gemini-api-anahtari>
 # İsteğe bağlı: Video analizi modelini seçer.
@@ -28,9 +29,9 @@ npm install
 npm run dev
 ```
 
-Uygulamayı [http://localhost:3000](http://localhost:3000) adresinde aç. KAI Koç sunucu tarafındaki `OPENAI_API_KEY`, YouTube video analizi `GEMINI_API_KEY` anahtarını kullanır. Bu anahtarları `NEXT_PUBLIC_` önekiyle tanımlama.
+Uygulamayı [http://localhost:3000](http://localhost:3000) adresinde aç. YouTube video analizi sunucu tarafındaki `GEMINI_API_KEY` anahtarını kullanır. KAI Koç yapay zekâ kullanmaz. Bu anahtarları `NEXT_PUBLIC_` önekiyle tanımlama.
 
-KAI Koç kullanım kotası için `supabase/migrations/202612100003_kai_koc_kullanim.sql` ve ardından `supabase/migrations/202612100004_kai_koc_limit_guvenligi.sql` migration'larını Supabase SQL Editor'de sırayla çalıştır.
+KAI Koç topluluk araması için `supabase/migrations/202612160001_kai_topluluk_arama.sql` migration'ını Supabase SQL Editor'de çalıştır. Soru ve anlatım tablolarına arama sütunu ekler; satır sayısı çoksa birkaç saniye sürebilir. Eski yapay zekâ kotası migration'ları (`202612100003`, `202612100004`) artık kullanılmaz ama silinmesi gerekmez.
 
 `/video-notlari` sayfası herkese açık YouTube videolarını analiz eder, seviyeye göre özet ve not çıkarır, istenirse quiz üretir ve kişisel kaynak kitaplığına kaydeder. Özelliği açmadan önce `supabase/migrations/202612120001_video_kaynaklari.sql` migration'ını uygula. Hesap başına saatte 2, günde 3 analiz sınırı vardır.
 
