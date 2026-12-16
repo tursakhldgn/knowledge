@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { FiDownload, FiMaximize2, FiStar, FiTrash2 } from "react-icons/fi";
 import type { Dosya } from "@/lib/kutuphane/depo";
 import { pdfKapat, pdfYukle, type PDFDocumentProxy } from "@/lib/kutuphane/pdf-okuyucu";
+import Inceleme from "./Inceleme";
 import Onizleme from "./Onizleme";
 import Panel from "./Panel";
 import PdfSayfasi from "./PdfSayfasi";
@@ -97,7 +98,7 @@ export default function DosyaDetayi({ d, url, kategoriler, klasorler, onKapat, o
               }} />
           </label>
         </div>
-        <button type="button" disabled className="min-h-11 rounded-2xl text-sm text-slate-500">KAI ile incele (Yakında)</button>
+        <Inceleme key={d.id} d={d} />
         {children}
       </div>
       {tamEkran && <Onizleme d={d} url={url} pdf={pdf} pdfHata={pdfHata} onKapat={() => setTamEkran(false)} onIndir={onIndir} />}
