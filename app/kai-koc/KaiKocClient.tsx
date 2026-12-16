@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { DERS_LISTESI } from "@/lib/dersler";
+import { KaiTuyu } from "@/components/KaiTuyu";
 
 const MAKS_KENAR = 1600;
 
@@ -45,23 +46,6 @@ function gorseliKucult(dosya: File): Promise<string> {
     resim.onerror = () => { URL.revokeObjectURL(adres); reddet(new Error("resim")); };
     resim.src = adres;
   });
-}
-
-function Yildiz({ className }: { className?: string }) {
-  const kimlik = `kai-yildiz-${useId().replace(/:/g, "")}`;
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className}>
-      <defs>
-        <linearGradient id={kimlik} x1="4" y1="3" x2="20" y2="21" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#7dd3fc" />
-          <stop offset="0.55" stopColor="#3b82f6" />
-          <stop offset="1" stopColor="#8b5cf6" />
-        </linearGradient>
-      </defs>
-      <path fill={`url(#${kimlik})`} d="M10.5 2.5l2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z" />
-      <path fill={`url(#${kimlik})`} d="M19 14.5l.8 2.7 2.7.8-2.7.8-.8 2.7-.8-2.7-2.7-.8 2.7-.8.8-2.7Z" />
-    </svg>
-  );
 }
 
 type Sorulan = { metin: string; gorsel: string; ders: string };
@@ -218,18 +202,18 @@ export default function KaiKocPage() {
       <main className="relative z-10 mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pt-8 text-slate-100 sm:px-6">
         {oturumKontrolu ? (
           <div className="flex flex-1 items-center justify-center pb-40">
-            <Yildiz className="h-14 w-14 animate-pulse" />
+            <KaiTuyu className="h-14 w-14 animate-pulse" />
           </div>
         ) : !girisVar ? (
           <div className="flex flex-1 flex-col items-center justify-center pb-40 text-center">
-            <Yildiz className="h-14 w-14" />
+            <KaiTuyu className="h-14 w-14" />
             <h1 className="mt-6 text-3xl font-light tracking-tight sm:text-4xl">KAI Koç</h1>
             <p className="mt-3 max-w-sm text-slate-300">Yapamadığın soruyu yükle, yapay zekâdan anında çözüm al. Başlamak için giriş yapmalısın.</p>
             <Link href="/giris" className="mt-6 rounded-full bg-blue-600 px-6 py-3 font-semibold text-on-accent transition hover:bg-blue-500">Giriş / Kayıt</Link>
           </div>
         ) : !sohbetVar ? (
           <div className="flex flex-1 flex-col items-center justify-center pb-40 text-center">
-            <Yildiz className="h-14 w-14" />
+            <KaiTuyu className="h-14 w-14" />
             <h1 className="mt-6 min-h-[2.5rem] max-w-xl text-3xl font-light leading-tight tracking-tight sm:text-5xl">{karsilama}</h1>
             <p className="mt-4 text-sm text-slate-400">Sorunun fotoğrafını ekle ya da yaz, adım adım çözelim.</p>
             <Link href="/abonelik" className="mt-5 rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold text-slate-200 hover:border-white/30">Paketler</Link>
@@ -249,7 +233,7 @@ export default function KaiKocPage() {
             </div>
 
             <div className="flex gap-3" aria-live="polite">
-              <Yildiz className={`mt-1 h-7 w-7 shrink-0 ${yukleniyor ? "animate-pulse" : ""}`} />
+              <KaiTuyu className={`mt-1 h-7 w-7 shrink-0 ${yukleniyor ? "animate-pulse" : ""}`} />
               <div className="min-w-0 flex-1">
                 {yukleniyor && !cevap ? (
                   <p className="pt-1.5 text-slate-400">KAI düşünüyor<span className="animate-pulse">...</span></p>

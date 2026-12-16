@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { KaiTuyuCizgisi } from "@/components/KaiTuyu";
 
 export default function Menu() {
   const pathname = usePathname();
@@ -262,7 +263,7 @@ export default function Menu() {
                     {item.icon === "discover" && <><circle cx="11" cy="11" r="7" /><path d="m16.2 16.2 4.3 4.3M8.5 13.5l2-5 5-2-2 5-5 2Z" /></>}
                     {item.icon === "chat" && <><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 1 1 20 11.5Z" /><path d="M8 11h.01M12 11h.01M16 11h.01" /></>}
                     {item.icon === "rank" && <><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" /><path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4" /></>}
-                    {item.icon === "kai" && <><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" /><path d="M19 15l.7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7L19 15Z" /></>}
+                    {item.icon === "kai" && <KaiTuyuCizgisi />}
                     {item.icon === "profile" && <><circle cx="12" cy="8" r="3.5" /><path d="M5 21a7 7 0 0 1 14 0" /></>}
                   </svg>
                 </Link>
