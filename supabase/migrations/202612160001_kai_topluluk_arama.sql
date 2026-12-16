@@ -5,6 +5,15 @@
 
 begin;
 
+-- Compatibility overload for integer vote totals.
+create or replace function public.wilson_alt_sinir(p numeric, n integer)
+returns numeric
+language sql
+immutable
+as $$
+  select public.wilson_alt_sinir(p, n::numeric);
+$$;
+
 -- Soru ya da anlatım metninden arama anahtarlarını çıkarır.
 create or replace function public.kai_govde(p_metin text)
 returns text[]
@@ -108,8 +117,20 @@ as $$
       public.wilson_alt_sinir(
         case when (c.faydali + c.yetersiz + c.yanlis) > 0
           then (c.faydali + 0.25 * c.yetersiz) / (c.faydali + c.yetersiz + c.yanlis) else 0 end,
-        (c.faydali + c.yetersiz + c.yanlis)) as kalite,
-      coalesce(i.rozet_seviyesi, 0) as yazar_seviyesi,
+        (c.faydali + c.yetersiz + c.yanlis)::numeric) as kalite,
+      case i.rozet
+        when 'Yardımsever' then 1
+        when 'Katkıcı' then 2
+        when 'Açıklayıcı' then 3
+        when 'Öğretici' then 4
+        when 'Güvenilir' then 5
+        when 'Usta Anlatıcı' then 6
+        when 'Uzman' then 7
+        when 'Rehber' then 8
+        when 'Üstat' then 9
+        when 'Bilge' then 10
+        else 0
+      end as yazar_seviyesi,
       i.rozet as yazar_rozeti
     from cevapli c
     left join public.profil_anlatim_itibari i on i.kullanici_id = c.yazar_id

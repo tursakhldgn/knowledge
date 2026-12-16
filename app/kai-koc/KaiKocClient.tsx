@@ -171,7 +171,7 @@ export default function KaiKocPage() {
     <>
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 bg-[linear-gradient(to_bottom,var(--k-slate-950)_0%,var(--k-slate-950)_45%,var(--k-acc-950)_100%)]" />
 
-      <main className="relative z-10 mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pt-8 text-slate-100 sm:px-6">
+      <main className="relative z-10 mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pt-8 text-slate-100 sm:px-6 md:max-w-5xl md:px-8 md:pt-10 lg:max-w-7xl lg:px-10 lg:pt-12">
         {oturumKontrolu ? (
           <div className="flex flex-1 items-center justify-center pb-40">
             <KaiTuyu className="h-14 w-14 animate-pulse" />
@@ -184,24 +184,52 @@ export default function KaiKocPage() {
             <Link href="/giris" className="mt-6 rounded-full bg-blue-600 px-6 py-3 font-semibold text-on-accent transition hover:bg-blue-500">Giriş / Kayıt</Link>
           </div>
         ) : !sohbetVar ? (
-          <div className="flex flex-1 flex-col items-center justify-center pb-40 text-center">
-            <KaiTuyu className="h-14 w-14" />
-            <h1 className="mt-6 min-h-[2.5rem] max-w-xl text-3xl font-light leading-tight tracking-tight sm:text-5xl">{karsilama}</h1>
-            <p className="mt-4 max-w-sm text-sm text-slate-400">Sorunu yaz. Öğrencilerin çözdüğü, en çok beğenilen anlatımları senin için bulayım.</p>
-            <p className="mt-2 max-w-sm text-xs text-slate-500">Cevaplar yapay zekâdan değil, topluluktan gelir. Oyları ve rozeti kontrol et.</p>
+          <div className="flex flex-1 flex-col items-center justify-center pb-40 text-center md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(18rem,0.9fr)] md:items-center md:gap-8 md:pb-48 md:text-left lg:gap-16">
+            <section className="flex flex-col items-center md:items-start">
+              <div className="mb-5 flex items-center gap-3 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-200 md:mb-7">
+                <KaiTuyu className="h-7 w-7" />
+                <span>Topluluk destekli öğrenme</span>
+              </div>
+              <h1 className="min-h-[2.5rem] max-w-2xl text-3xl font-light leading-tight tracking-tight sm:text-5xl md:text-5xl lg:text-6xl">{karsilama}</h1>
+              <p className="mt-5 max-w-xl text-sm leading-7 text-slate-400 md:text-base md:leading-8">Sorunu yaz. Öğrencilerin çözdüğü ve en çok beğenilen anlatımları senin için bulayım.</p>
+              <p className="mt-3 max-w-xl text-xs leading-6 text-slate-500 md:text-sm">Cevaplar yapay zekâdan değil, topluluktan gelir. Oyları ve rozeti kontrol et.</p>
+            </section>
+
+            <aside className="mt-9 hidden w-full rounded-[2rem] border border-white/10 bg-slate-900/45 p-6 text-left shadow-2xl shadow-black/10 backdrop-blur md:block md:p-7 lg:p-8">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-300">KAI Koç nasıl çalışır?</p>
+              <h2 className="mt-3 text-xl font-semibold tracking-tight text-slate-100 lg:text-2xl">Benzer sorular, gerçek öğrenci anlatımları.</h2>
+              <div className="mt-6 space-y-5">
+                <div className="flex gap-4">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-400/10 text-sm font-semibold text-blue-200">1</span>
+                  <p className="pt-1 text-sm leading-6 text-slate-300">Sorunu ve istersen dersini seçerek yaz.</p>
+                </div>
+                <div className="flex gap-4">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-400/10 text-sm font-semibold text-blue-200">2</span>
+                  <p className="pt-1 text-sm leading-6 text-slate-300">Toplulukta eşleşen anlatımları ve oyları incele.</p>
+                </div>
+                <div className="flex gap-4">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-400/10 text-sm font-semibold text-blue-200">3</span>
+                  <p className="pt-1 text-sm leading-6 text-slate-300">Takılırsan soruyu topluluğa yönlendir.</p>
+                </div>
+              </div>
+              <div className="mt-7 rounded-2xl border border-white/10 bg-white/[0.035] px-4 py-3 text-xs leading-5 text-slate-400">
+                Sorun Knowledge içinde aranır. İnternet aramasını ayrıca seçmediğin sürece dışarı gönderilmez.
+              </div>
+            </aside>
           </div>
         ) : (
-          <div className="flex-1 space-y-6 pb-56 lg:pb-44">
-            <div className="flex justify-end">
-              <div className="max-w-[85%] space-y-2 rounded-3xl rounded-br-lg bg-white/10 px-4 py-3">
-                {sorulan.ders && <p className="text-xs font-medium text-blue-200">{sorulan.ders}</p>}
-                <p className="whitespace-pre-wrap break-words">{sorulan.metin}</p>
+          <div className="flex-1 pb-56 md:pb-48 lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-8 lg:pb-44">
+            <div className="min-w-0 space-y-6 lg:mx-auto lg:w-full lg:max-w-4xl">
+              <div className="flex justify-end">
+                <div className="max-w-[85%] space-y-2 rounded-3xl rounded-br-lg bg-white/10 px-4 py-3 md:max-w-[75%] md:px-5 md:py-4">
+                  {sorulan.ders && <p className="text-xs font-medium text-blue-200">{sorulan.ders}</p>}
+                  <p className="whitespace-pre-wrap break-words">{sorulan.metin}</p>
+                </div>
               </div>
-            </div>
 
-            <div className="flex gap-3" aria-live="polite">
-              <KaiTuyu className={`mt-1 h-7 w-7 shrink-0 ${yukleniyor ? "animate-pulse" : ""}`} />
-              <div className="min-w-0 flex-1 space-y-4">
+              <div className="flex gap-3 md:gap-4" aria-live="polite">
+                <KaiTuyu className={`mt-1 h-7 w-7 shrink-0 md:h-9 md:w-9 ${yukleniyor ? "animate-pulse" : ""}`} />
+                <div className="min-w-0 flex-1 space-y-4 md:space-y-5">
                 {yukleniyor && !sonuc && <p className="pt-1.5 text-slate-400">Toplulukta aranıyor<span className="animate-pulse">...</span></p>}
 
                 {sonuc && bulundu && (
@@ -261,16 +289,32 @@ export default function KaiKocPage() {
                     <p className="mt-2 text-xs text-slate-500">Bunlar dış sitelerdir; içeriklerini Knowledge denetlemez. Bilmediğin sitelere kişisel bilgi girme.</p>
                   </div>
                 )}
+                </div>
               </div>
+              <div ref={sohbetSonu} className="scroll-mb-56" />
             </div>
-            <div ref={sohbetSonu} className="scroll-mb-56" />
+
+            <aside className="sticky top-24 mt-8 hidden space-y-4 lg:block">
+              <div className="rounded-[1.75rem] border border-white/10 bg-slate-900/55 p-5 backdrop-blur">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-300">Daha iyi eşleşme için</p>
+                <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-300">
+                  <li className="flex gap-3"><span className="text-blue-300">01</span><span>Sorunun önemli kelimelerini açıkça yaz.</span></li>
+                  <li className="flex gap-3"><span className="text-blue-300">02</span><span>Bir ders seçerek sonuçları daralt.</span></li>
+                  <li className="flex gap-3"><span className="text-blue-300">03</span><span>Başka ifadelerle tekrar aramayı dene.</span></li>
+                </ul>
+              </div>
+              <div className="rounded-[1.75rem] border border-blue-300/15 bg-blue-400/[0.06] p-5">
+                <p className="font-semibold text-slate-100">Topluluk anlatımları</p>
+                <p className="mt-2 text-sm leading-6 text-slate-400">Yanıtları öğrenciler yazar. Karar verirken eşleşme oranına, oylara ve rozete göz at.</p>
+              </div>
+            </aside>
           </div>
         )}
       </main>
 
       {girisVar && (
         <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 px-4 lg:bottom-6">
-          <div className="mx-auto w-full max-w-2xl">
+          <div className="mx-auto w-full max-w-2xl md:max-w-4xl lg:max-w-6xl">
             {hata && <p role="alert" className="mb-2 rounded-2xl border border-rose-400/30 bg-rose-950/80 px-4 py-2.5 text-sm text-rose-100 backdrop-blur">{hata}</p>}
 
             <div className="mb-2 flex items-center gap-2 px-1">
@@ -281,7 +325,7 @@ export default function KaiKocPage() {
               </select>
             </div>
 
-            <div className="rounded-[1.75rem] border border-white/15 bg-slate-800/70 p-2 shadow-2xl shadow-black/40 backdrop-blur-xl">
+            <div className="rounded-[1.75rem] border border-white/15 bg-slate-800/70 p-2 shadow-2xl shadow-black/40 backdrop-blur-xl md:p-3">
               <div className="flex items-end gap-1">
                 <textarea
                   ref={yazmaAlani}
