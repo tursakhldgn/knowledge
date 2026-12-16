@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { DERS_LISTESI } from "@/lib/dersler";
+import GeriBildirim from "@/components/GeriBildirim";
 import { KaiTuyu } from "@/components/KaiTuyu";
 
 const MAKS_METIN = 500;
@@ -57,6 +58,7 @@ function AnlatimKarti({ a }: { a: Anlatim }) {
         <span>%{a.eslesme} eşleşme</span>
       </div>
       <Link href={`/sorular?soru=${a.soru_id}&anlatim=${a.anlatim_id}`} className="mt-3 inline-block text-sm font-semibold text-blue-300">Soruyu ve diğer anlatımları aç</Link>
+      <GeriBildirim anlatimId={a.anlatim_id} />
     </article>
   );
 }

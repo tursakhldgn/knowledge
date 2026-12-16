@@ -3,7 +3,7 @@ import Link from "next/link";
 
 const VERI_SORUMLUSU = "Ömer Turşak";
 const ILETISIM_EPOSTA = "otursak19bunu@gmail.com";
-const SON_GUNCELLEME = "16 Aralık 2026";
+const SON_GUNCELLEME = "17 Aralık 2026";
 
 export const metadata: Metadata = {
   title: "Gizlilik ve KVKK Aydınlatma Metni | Knowledge",
@@ -42,6 +42,7 @@ export default function GizlilikSayfasi() {
           <li><strong>Özel mesajlar:</strong> mesajlarının içeriği uçtan uca şifrelenir; sunucularımızda yalnızca okunamaz (şifreli) hâli tutulur ve biz içeriğini göremeyiz. Tek istisna, bir mesajı şikâyet etmendir: o mesajın okunabilir metni incelenmek üzere yöneticiye iletilir ve şikâyet kaydında saklanır. Mesajın kime ve ne zaman gönderildiği, okunma zamanı, engelleme kayıtları ile şifreleme için gereken açık anahtarın ve kurtarma parolanla kilitlenmiş anahtar yedeğin saklanır.</li>
           <li><strong>KAI Koç:</strong> yazdığın soru metni, Knowledge’daki soru ve anlatımlar içinde aranır; yapay zekâ hizmetine gönderilmez ve kendi sunucularımızda saklanmaz. Aramada sonuç çıkmazsa ve bu özellik açıksa “İnternette ara”yı seçtiğinde soru metnin bir arama hizmetine (Brave Search) gönderilir; adın, e-postan ya da hesap bilgilerin gönderilmez. Günlük hak sınırını uygulamak için yalnızca bu internet aramasının zamanını kaydederiz.</li>
           <li><strong>Abonelik:</strong> paketin ve bitiş tarihi.</li>
+          <li><strong>“İşine yaradı mı?” cevapların:</strong> hangi anlatıma evet ya da hayır dediğin hesabınla birlikte saklanır ve sonuçların sıralamasını iyileştirmek için kullanılır. Diğer kullanıcılar cevabını görmez; hesabını silersen cevapların da silinir.</li>
           <li><strong>Kütüphanem:</strong> eklediğin dosyalar yalnızca cihazındaki tarayıcıda saklanır; sunucularımıza ya da yapay zekâ hizmetine gönderilmez. “KAI ile incele” özelliğinde dosyanın yazısı cihazında okunur ve anahtar kelimeler çıkarılır. Fotoğraf ve taranmış PDF’lerdeki yazı da cihazında tanınır; bunun için gereken program dosyaları sitemizden cihazına indirilir. Kelimeler sana gösterilir; yalnızca “Toplulukta ara”ya bastığında, onayladığın kelimeler eşleşen soru ve anlatımları bulmak için sunucumuza ve veritabanımıza gönderilir. Uygulama bu kelimeleri kaydetmez; dosyanın kendisi gönderilmez.</li>
           <li><strong>Kullanım bilgileri:</strong> bildirimlerin, çevrimiçi ve “yazıyor” durumu (yalnızca anlık gösterilir, kaydedilmez) ve oturumunu açık tutmak için gereken zorunlu çerezler.</li>
           <li><strong>Cihazında tutulan bilgiler:</strong> oturum bilgin, görünüm tercihlerin ve mesaj şifreleme anahtarın tarayıcında saklanır; görünüm tercihlerin ve şifreleme anahtarın sunucularımıza gönderilmez.</li>

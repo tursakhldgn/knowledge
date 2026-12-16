@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { FiLoader, FiSearch, FiX } from "react-icons/fi";
+import GeriBildirim from "@/components/GeriBildirim";
 import { KaiTuyu } from "@/components/KaiTuyu";
+import { DERS_LISTESI } from "@/lib/dersler";
 import { supabase } from "@/lib/supabase";
 import type { Dosya } from "@/lib/kutuphane/depo";
 import { anahtarKelimeler, aramaGruplari, pdfMetni } from "@/lib/kutuphane/inceleme";
 import { AZAMI_OCR_SAYFASI, ocrMetni } from "@/lib/kutuphane/ocr";
-import { gorselMi } from "./ortak";
+import { girdi, gorselMi } from "./ortak";
 
 type Anlatim = {
   anlatim_id: string; soru_id: string; soru_baslik: string; soru_ders: string; soru_konu: string;
@@ -20,6 +23,25 @@ type Sonuc = { anlatimlar: Anlatim[]; cevapsizlar: Cevapsiz[] };
 const dugme = "flex min-h-11 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold transition disabled:opacity-50";
 
 // One entry per id; the first (best ranked) one wins.
+// Opens the question page with the title (and the lesson, if the category is one) filled in.
+function SoruSor({ ders }: { ders: string }) {
+  const router = useRouter();
+  const [soru, setSoru] = useState("");
+  return (
+    <form className="rounded-2xl bg-white/5 p-4" onSubmit={(e) => {
+      e.preventDefault();
+      const adres = new URLSearchParams({ baslik: soru.trim() });
+      if (DERS_LISTESI.includes(ders)) adres.set("ders", ders);
+      router.push(`/soru-ekle?${adres}`);
+    }}>
+      <label className="flex flex-col gap-2 text-sm font-semibold">Aradığını bulamadın mı? Topluluğa sor
+        <input value={soru} onChange={(e) => setSoru(e.target.value)} maxLength={180} placeholder="Sorunu yaz" className={girdi} />
+      </label>
+      <button type="submit" disabled={soru.trim().length < 3} className={`${dugme} mt-3 w-full bg-white/10 hover:bg-white/15`}>Devam et</button>
+    </form>
+  );
+}
+
 function tekil<T>(liste: T[], kimlik: (x: T) => string) {
   const gorulen = new Map<string, T>();
   for (const x of liste) if (!gorulen.has(kimlik(x))) gorulen.set(kimlik(x), x);
@@ -44,7 +66,7 @@ async function toplulukta(gruplar: string[]): Promise<Sonuc> {
   const sirali = <T,>(listeler: T[][]) =>
     Array.from({ length: Math.max(0, ...listeler.map((l) => l.length)) }, (_, i) => listeler.flatMap((l) => (i < l.length ? [l[i]] : []))).flat();
   return {
-    anlatimlar: tekil(sirali(yanitlar.map((y) => y.anlatimlar)), (a) => a.anlatim_id).slice(0, 6),
+    anlatimlar: tekil(sirali(yanitlar.map((y) => y.anlatimlar)), (a) => a.soru_id).slice(0, 4),
     cevapsizlar: tekil(sirali(yanitlar.map((y) => y.cevapsizlar)), (c) => c.soru_id).slice(0, 3),
   };
 }
@@ -139,14 +161,17 @@ export default function Inceleme({ d }: { d: Dosya }) {
       {bos && <p className="rounded-2xl bg-white/5 p-3 text-sm text-slate-300">Toplulukta bu dosyayla eşleşen bir soru ya da anlatım bulunamadı.</p>}
 
       {sonuc?.anlatimlar.map((a) => (
-        <Link key={a.anlatim_id} href={`/sorular?soru=${a.soru_id}&anlatim=${a.anlatim_id}`} className="block rounded-2xl bg-white/5 p-4 hover:bg-white/10">
-          <p className="text-xs text-slate-400">{a.soru_ders} · {a.soru_konu}</p>
-          <p className="mt-1 text-sm font-semibold [overflow-wrap:anywhere]">{a.soru_baslik}</p>
-          <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-300 [overflow-wrap:anywhere]">{a.anlatim_icerik}</p>
-          <p className="mt-2 text-xs text-slate-400">
-            {a.yazar ? `@${a.yazar.replace(/^@/, "")}` : "Bir öğrenci"}{a.rozet ? ` · ${a.rozet}` : ""}{a.faydali > 0 ? ` · ${a.faydali} kişi faydalı buldu` : ""}
-          </p>
-        </Link>
+        <article key={a.anlatim_id} className="rounded-2xl bg-white/5 p-4">
+          <Link href={`/sorular?soru=${a.soru_id}&anlatim=${a.anlatim_id}`} className="block">
+            <p className="text-xs text-slate-400">{a.soru_ders} · {a.soru_konu}</p>
+            <p className="mt-1 text-sm font-semibold [overflow-wrap:anywhere]">{a.soru_baslik}</p>
+            <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-300 [overflow-wrap:anywhere]">{a.anlatim_icerik}</p>
+            <p className="mt-2 text-xs text-slate-400">
+              {a.yazar ? `@${a.yazar.replace(/^@/, "")}` : "Bir öğrenci"}{a.rozet ? ` · ${a.rozet}` : ""}{a.faydali > 0 ? ` · ${a.faydali} kişi faydalı buldu` : ""}
+            </p>
+          </Link>
+          <GeriBildirim anlatimId={a.anlatim_id} />
+        </article>
       ))}
 
       {!!sonuc?.cevapsizlar.length && (
@@ -157,6 +182,8 @@ export default function Inceleme({ d }: { d: Dosya }) {
           ))}
         </div>
       )}
+
+      {sonuc && <SoruSor ders={d.kategori} />}
     </section>
   );
 }

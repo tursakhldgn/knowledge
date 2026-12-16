@@ -108,14 +108,17 @@ export async function POST(request: Request) {
     }
   }
 
-  const { data, error } = await supabase.rpc("kai_topluluk_ara", { p_metin: temizMetin, p_ders: temizDers, p_limit: 5 });
+  const { data, error } = await supabase.rpc("kai_topluluk_ara", { p_metin: temizMetin, p_ders: temizDers, p_limit: 10 });
   if (error) {
     console.error("[KAI Koç] Topluluk araması hatası:", error.message);
     return hata("KAI Koç şu anda kullanılamıyor. Biraz sonra tekrar dene.", 503);
   }
   const satirlar = (data ?? []) as AramaSatiri[];
+  // Dört soru, her sorudan yalnızca en iyi (ilk sıradaki) anlatım.
+  const anlatimlar = satirlar.filter((s) => s.tur === "anlatim");
+  const dortSoru = anlatimlar.filter((s, i) => anlatimlar.findIndex((x) => x.soru_id === s.soru_id) === i).slice(0, 4);
   return Response.json({
-    anlatimlar: satirlar.filter((s) => s.tur === "anlatim").map((s) => ({ ...s, anlatim_icerik: (s.anlatim_icerik ?? "").slice(0, MAKS_ANLATIM) })),
+    anlatimlar: dortSoru.map((s) => ({ ...s, anlatim_icerik: (s.anlatim_icerik ?? "").slice(0, MAKS_ANLATIM) })),
     cevapsizlar: satirlar.filter((s) => s.tur === "cevapsiz_soru"),
     internetAcik: !!process.env.BRAVE_SEARCH_API_KEY,
   });
