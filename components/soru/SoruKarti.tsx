@@ -59,7 +59,7 @@ export default function SoruKarti({ s, buSorununAnlatimlari, oylar, profil, prof
     }
   }, [buSorununAnlatimlari, digerAnlatimlar]);
 
-  function anlatimKarti(a: Anlatim, oneCikan = false) {
+  function anlatimKarti(a: Anlatim, oneCikan = false, thread = false) {
     return (
       <AnlatimKarti
         key={a.id}
@@ -72,6 +72,7 @@ export default function SoruKarti({ s, buSorununAnlatimlari, oylar, profil, prof
         siliniyor={!!islemde[`sil-${a.id}`]}
         oylaniyor={!!islemde[`oy-${a.id}`]}
         enIyi={oneCikan}
+        thread={thread}
         {...{ benimId, itibarlar, anlatimTaslak, setAnlatimTaslak, anlatimGuncelle, anlatimSil, oyVer, sikayetEt }}
       />
     );
@@ -155,8 +156,8 @@ export default function SoruKarti({ s, buSorununAnlatimlari, oylar, profil, prof
                     <summary className="min-h-11 cursor-pointer list-none rounded-full px-3 py-3 text-sm font-semibold text-cyan-200 transition hover:bg-cyan-300/10">
                       {digerAnlatimlar.length} yanıtı daha göster
                     </summary>
-                    <div className="ml-3 mt-2 flex flex-col gap-3 border-l-2 border-cyan-300/20 pl-3 sm:ml-5 sm:pl-4">
-                        {digerAnlatimlar.map((a) => anlatimKarti(a))}
+                    <div className="relative mt-2 flex flex-col divide-y divide-white/5 before:absolute before:bottom-7 before:left-[17px] before:top-5 before:w-0.5 before:bg-cyan-300/20">
+                        {digerAnlatimlar.map((a) => anlatimKarti(a, false, true))}
                     </div>
                   </details>
                 )}

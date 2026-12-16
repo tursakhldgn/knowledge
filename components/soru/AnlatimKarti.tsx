@@ -1,7 +1,7 @@
 import Yazar from "./Yazar";
 import { KUTU, type Anlatim, type AnlatimItibari, type Oy, type Profil } from "./tipler";
 
-export default function AnlatimKarti({ a, oylar, benimId, profil, itibarlar, duzenleniyor, duzenlemeyiAc, duzenlemeyiKapat, anlatimTaslak, setAnlatimTaslak, anlatimGuncelle, anlatimSil, siliniyor, oylaniyor, oyVer, sikayetEt, enIyi = false }: {
+export default function AnlatimKarti({ a, oylar, benimId, profil, itibarlar, duzenleniyor, duzenlemeyiAc, duzenlemeyiKapat, anlatimTaslak, setAnlatimTaslak, anlatimGuncelle, anlatimSil, siliniyor, oylaniyor, oyVer, sikayetEt, enIyi = false, thread = false }: {
   a: Anlatim;
   oylar: Oy[];
   benimId: string;
@@ -19,6 +19,7 @@ export default function AnlatimKarti({ a, oylar, benimId, profil, itibarlar, duz
   oyVer: (id: string, suAnki: string | null, yeni: string | null) => unknown;
   sikayetEt: (tur: "soru" | "anlatim", id: string) => void;
   enIyi?: boolean;
+  thread?: boolean;
 }) {
   const benimki = a.kullanici_id === benimId;
   const benimOy = oylar.find((o) => o.kullanici_id === benimId)?.oy_turu ?? null;
@@ -26,10 +27,11 @@ export default function AnlatimKarti({ a, oylar, benimId, profil, itibarlar, duz
   return (
                     <div
                       id={`anlatim-${a.id}`}
-                      className={`rounded-xl border bg-slate-950/70 p-4 text-sm ${enIyi ? "border-cyan-300/30" : "border-white/5"}`}
+                      className={thread ? "relative py-4 text-sm" : `rounded-xl border bg-slate-950/70 p-4 text-sm ${enIyi ? "border-cyan-300/30" : "border-white/5"}`}
                     >
                       {enIyi && <p className="mb-3 text-xs font-semibold text-cyan-200">Öne çıkan anlatım</p>}
                       <Yazar p={profil} itibarlar={itibarlar} />
+                      <div className={thread ? "ml-12 mt-3" : ""}>
                       {duzenleniyor ? (
                         <div className="mt-3 flex flex-col gap-3">
                           <textarea className={KUTU} rows={4} maxLength={5000} value={anlatimTaslak} onChange={(e) => setAnlatimTaslak(e.target.value)} aria-label="Anlatım içeriği" />
@@ -86,6 +88,7 @@ export default function AnlatimKarti({ a, oylar, benimId, profil, itibarlar, duz
                             </button>
                           </>
                         )}
+                      </div>
                       </div>
                     </div>
   );
