@@ -1,4 +1,5 @@
 import { DERSLER, DERS_LISTESI } from "@/lib/dersler";
+import { useEffect, useRef } from "react";
 import Yazar from "./Yazar";
 import AnlatimKarti from "./AnlatimKarti";
 import { KUTU, type Soru, type Anlatim, type Oy, type AnlatimItibari, type Profil } from "./tipler";
@@ -42,9 +43,40 @@ export default function SoruKarti({ s, buSorununAnlatimlari, oylar, profil, prof
   anlatimHatasi?: string;
   anlatimEkle: (soruId: string) => unknown;
 }) {
+  const digerAnlatimlarRef = useRef<HTMLDetailsElement>(null);
   const kaydediliyor = !!islemde[`kaydet-${s.id}`];
   const siliniyor = !!islemde[`sil-${s.id}`];
   const gonderiliyor = !!islemde[`anlatim-${s.id}`];
+  const enIyiAnlatim = buSorununAnlatimlari[0];
+  const digerAnlatimlar = buSorununAnlatimlari.slice(1);
+
+  useEffect(() => {
+    const anlatimId = new URLSearchParams(window.location.search).get("anlatim");
+    if (anlatimId && buSorununAnlatimlari.some((anlatim) => anlatim.id === anlatimId)) {
+      if (digerAnlatimlar.some((anlatim) => anlatim.id === anlatimId)) {
+        digerAnlatimlarRef.current?.setAttribute("open", "");
+      }
+    }
+  }, [buSorununAnlatimlari, digerAnlatimlar]);
+
+  function anlatimKarti(a: Anlatim, oneCikan = false) {
+    return (
+      <AnlatimKarti
+        key={a.id}
+        a={a}
+        oylar={oylar.filter((o) => o.anlatim_id === a.id)}
+        profil={profiller[a.kullanici_id]}
+        duzenleniyor={duzenlenenAnlatimId === a.id}
+        duzenlemeyiAc={() => { setDuzenlenenAnlatimId(a.id); setAnlatimTaslak(a.icerik); }}
+        duzenlemeyiKapat={() => setDuzenlenenAnlatimId("")}
+        siliniyor={!!islemde[`sil-${a.id}`]}
+        oylaniyor={!!islemde[`oy-${a.id}`]}
+        enIyi={oneCikan}
+        {...{ benimId, itibarlar, anlatimTaslak, setAnlatimTaslak, anlatimGuncelle, anlatimSil, oyVer, sikayetEt }}
+      />
+    );
+  }
+
   return (
             <article
               id={`soru-${s.id}`}
@@ -116,19 +148,18 @@ export default function SoruKarti({ s, buSorununAnlatimlari, oylar, profil, prof
                   Anlatımlar ({buSorununAnlatimlari.length})
                 </p>
 
-                {buSorununAnlatimlari.map((a) => (
-                  <AnlatimKarti
-                    key={a.id}
-                    oylar={oylar.filter((o) => o.anlatim_id === a.id)}
-                    profil={profiller[a.kullanici_id]}
-                    duzenleniyor={duzenlenenAnlatimId === a.id}
-                    duzenlemeyiAc={() => { setDuzenlenenAnlatimId(a.id); setAnlatimTaslak(a.icerik); }}
-                    duzenlemeyiKapat={() => setDuzenlenenAnlatimId("")}
-                    siliniyor={!!islemde[`sil-${a.id}`]}
-                    oylaniyor={!!islemde[`oy-${a.id}`]}
-                    {...{ a, benimId, itibarlar, anlatimTaslak, setAnlatimTaslak, anlatimGuncelle, anlatimSil, oyVer, sikayetEt }}
-                  />
-                ))}
+                {enIyiAnlatim && anlatimKarti(enIyiAnlatim, buSorununAnlatimlari.length > 1)}
+
+                {digerAnlatimlar.length > 0 && (
+                  <details ref={digerAnlatimlarRef} id={`diger-anlatimlar-${s.id}`} className="group">
+                    <summary className="min-h-11 cursor-pointer list-none rounded-full px-3 py-3 text-sm font-semibold text-cyan-200 transition hover:bg-cyan-300/10">
+                      {digerAnlatimlar.length} yanıtı daha göster
+                    </summary>
+                    <div className="ml-3 mt-2 flex flex-col gap-3 border-l-2 border-cyan-300/20 pl-3 sm:ml-5 sm:pl-4">
+                        {digerAnlatimlar.map((a) => anlatimKarti(a))}
+                    </div>
+                  </details>
+                )}
 
                {kisitli ? <p className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-3 text-sm text-amber-100">Anlatım paylaşma özelliğin geçici olarak kısıtlandı. Yukarıdan itiraz edebilir veya süre bitince yeniden paylaşabilirsin.</p> : <><textarea
   className={KUTU}

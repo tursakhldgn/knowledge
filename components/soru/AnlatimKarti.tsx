@@ -1,7 +1,7 @@
 import Yazar from "./Yazar";
 import { KUTU, type Anlatim, type AnlatimItibari, type Oy, type Profil } from "./tipler";
 
-export default function AnlatimKarti({ a, oylar, benimId, profil, itibarlar, duzenleniyor, duzenlemeyiAc, duzenlemeyiKapat, anlatimTaslak, setAnlatimTaslak, anlatimGuncelle, anlatimSil, siliniyor, oylaniyor, oyVer, sikayetEt }: {
+export default function AnlatimKarti({ a, oylar, benimId, profil, itibarlar, duzenleniyor, duzenlemeyiAc, duzenlemeyiKapat, anlatimTaslak, setAnlatimTaslak, anlatimGuncelle, anlatimSil, siliniyor, oylaniyor, oyVer, sikayetEt, enIyi = false }: {
   a: Anlatim;
   oylar: Oy[];
   benimId: string;
@@ -18,6 +18,7 @@ export default function AnlatimKarti({ a, oylar, benimId, profil, itibarlar, duz
   oylaniyor: boolean;
   oyVer: (id: string, suAnki: string | null, yeni: string | null) => unknown;
   sikayetEt: (tur: "soru" | "anlatim", id: string) => void;
+  enIyi?: boolean;
 }) {
   const benimki = a.kullanici_id === benimId;
   const benimOy = oylar.find((o) => o.kullanici_id === benimId)?.oy_turu ?? null;
@@ -25,8 +26,9 @@ export default function AnlatimKarti({ a, oylar, benimId, profil, itibarlar, duz
   return (
                     <div
                       id={`anlatim-${a.id}`}
-                      className="rounded-xl border border-white/5 bg-slate-950/70 p-4 text-sm"
+                      className={`rounded-xl border bg-slate-950/70 p-4 text-sm ${enIyi ? "border-cyan-300/30" : "border-white/5"}`}
                     >
+                      {enIyi && <p className="mb-3 text-xs font-semibold text-cyan-200">Öne çıkan anlatım</p>}
                       <Yazar p={profil} itibarlar={itibarlar} />
                       {duzenleniyor ? (
                         <div className="mt-3 flex flex-col gap-3">
@@ -55,14 +57,25 @@ export default function AnlatimKarti({ a, oylar, benimId, profil, itibarlar, duz
                         ) : (
                           <>
                             <div className="flex flex-wrap gap-2" role="group" aria-label="Anlatımı değerlendir">
-                              {([["faydali", "Faydalı", "👍"], ["yetersiz", "Yeterince faydalı değil", "👎"], ["yanlis", "Yanlış bilgi", "⚠"]] as const).map(([tur, etiket, simge]) => <button
-                                key={tur}
+                              <div className="flex shrink-0 gap-2">
+                                {([["faydali", "Faydalı", "👍"], ["yetersiz", "Yeterince faydalı değil", "👎"]] as const).map(([tur, etiket, simge]) => <button
+                                  key={tur}
+                                  type="button"
+                                  onClick={() => void oyVer(a.id, benimOy, tur)}
+                                  disabled={oylaniyor}
+                                  aria-label={`${etiket}: ${oylar.filter((o) => o.oy_turu === tur).length} oy`}
+                                  aria-pressed={benimOy === tur}
+                                  className={`min-h-10 min-w-14 rounded-full border px-3 text-xs font-semibold transition disabled:opacity-60 ${benimOy === tur ? "border-cyan-300 bg-cyan-300/15 text-cyan-100" : "border-white/10 text-slate-300 hover:border-white/30"}`}
+                                >{simge} {oylar.filter((o) => o.oy_turu === tur).length}</button>)}
+                              </div>
+                              <button
                                 type="button"
-                                onClick={() => void oyVer(a.id, benimOy, tur)}
+                                onClick={() => void oyVer(a.id, benimOy, "yanlis")}
                                 disabled={oylaniyor}
-                                aria-pressed={benimOy === tur}
-                                className={`min-h-10 rounded-full border px-3 text-xs font-semibold transition disabled:opacity-60 ${benimOy === tur ? "border-cyan-300 bg-cyan-300/15 text-cyan-100" : "border-white/10 text-slate-300 hover:border-white/30"}`}
-                              >{simge} {etiket} · {oylar.filter((o) => o.oy_turu === tur).length}</button>)}
+                                aria-label={`Yanlış bilgi: ${oylar.filter((o) => o.oy_turu === "yanlis").length} oy`}
+                                aria-pressed={benimOy === "yanlis"}
+                                className={`min-h-10 rounded-full border px-3 text-xs font-semibold transition disabled:opacity-60 ${benimOy === "yanlis" ? "border-cyan-300 bg-cyan-300/15 text-cyan-100" : "border-white/10 text-slate-300 hover:border-white/30"}`}
+                              >⚠ {oylar.filter((o) => o.oy_turu === "yanlis").length}</button>
                               {benimOy && <button type="button" onClick={() => void oyVer(a.id, benimOy, null)} disabled={oylaniyor} className="min-h-10 px-2 text-xs text-slate-400 underline">Oyumu kaldır</button>}
                             </div>
                             <button

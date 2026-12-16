@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { DERSLER, DERS_LISTESI } from "@/lib/dersler";
@@ -76,6 +76,15 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   const filtreAnahtari = JSON.stringify([filtreDers, filtreKonu, filtreZaman, filtreDurum, sirala, arama.trim()]);
   const adet = sayfa.anahtar === filtreAnahtari ? sayfa.adet : SAYFA_BOYUTU;
   const sorguRef = useRef({ filtreDers, filtreKonu, filtreZaman, filtreDurum, sirala, arama, adet });
+  const anlatimOyDagilimi = useMemo(() => {
+    const dagilim = new Map<string, { faydali: number; yetersiz: number; yanlis: number }>();
+    for (const oy of oylar) {
+      const sayilar = dagilim.get(oy.anlatim_id) ?? { faydali: 0, yetersiz: 0, yanlis: 0 };
+      sayilar[oy.oy_turu] += 1;
+      dagilim.set(oy.anlatim_id, sayilar);
+    }
+    return dagilim;
+  }, [oylar]);
 
   const bildir = useCallback((metin: string, tur: "hata" | "bilgi" = "hata") => {
     setMesaj(metin);
@@ -471,12 +480,6 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
     });
   }
 
-  function oySayisi(anlatimId: string) {
-    return oylar.filter((o) => o.anlatim_id === anlatimId).length;
-  }
-
-
-
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const anlatimId = params.get("anlatim");
@@ -555,7 +558,14 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
        {sorular.map((s) => {
           const buSorununAnlatimlari = anlatimlar
             .filter((a) => a.soru_id === s.id)
-            .sort((x, y) => oySayisi(y.id) - oySayisi(x.id));
+            .sort((x, y) => {
+              const xOy = anlatimOyDagilimi.get(x.id) ?? { faydali: 0, yetersiz: 0, yanlis: 0 };
+              const yOy = anlatimOyDagilimi.get(y.id) ?? { faydali: 0, yetersiz: 0, yanlis: 0 };
+              return yOy.faydali - xOy.faydali
+                || xOy.yanlis - yOy.yanlis
+                || xOy.yetersiz - yOy.yetersiz
+                || new Date(y.olusturma_tarihi).getTime() - new Date(x.olusturma_tarihi).getTime();
+            });
 
           return (
             <SoruKarti
