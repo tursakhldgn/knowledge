@@ -105,6 +105,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   const uygulananRef = useRef(0);
   const sonAramaRef = useRef("");
   const detayYuklenenRef = useRef(new Set<string>());
+  const yuklenenRef = useRef({ anahtar: "", adet: 0 });
 
   // A changed filter starts again from the first page.
   const filtreAnahtari = JSON.stringify([filtreDers, filtreKonu, filtreZaman, filtreDurum, sirala, arama.trim()]);
@@ -163,7 +164,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
     return () => clearTimeout(zamanlayici);
   }, [mesaj, mode]);
   
-  const verileriGetir = useCallback(async () => {
+  const verileriGetir = useCallback(async (sayfaEkle = false) => {
     const istekNo = ++istekNoRef.current;
     const kisitSorgusu = supabase.rpc("anlatim_kisit_durumu");
     if (mode === "create") {
@@ -174,7 +175,11 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
 
     // Read through the ref: realtime callbacks keep the first render's closure.
     const q = sorguRef.current;
-    const offset = Math.max(0, q.adet - SAYFA_BOYUTU);
+    const anahtar = JSON.stringify([q.filtreDers, q.filtreKonu, q.filtreZaman, q.filtreDurum, q.sirala, q.arama.trim()]);
+    // Loading more asks only for the new rows; a refresh reads every loaded row again.
+    const yuklenen = yuklenenRef.current;
+    const offset = sayfaEkle && yuklenen.anahtar === anahtar && q.adet > yuklenen.adet ? yuklenen.adet : 0;
+    const sayfaBoyu = q.adet - offset;
     if (offset > 0) {
       setSayfaYukleniyor(true);
       setSayfaHatasi("");
@@ -193,7 +198,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
         p_durum: q.filtreDurum,
         p_arama: q.arama,
         p_sirala: q.sirala,
-        p_limit: SAYFA_BOYUTU + 1,
+        p_limit: sayfaBoyu + 1,
         p_offset: offset,
       }),
       kisitSorgusu,
@@ -217,12 +222,12 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
       return;
     }
     const gelen = (s.data ?? []) as Soru[];
-    let liste = gelen.slice(0, SAYFA_BOYUTU);
+    let liste = gelen.slice(0, sayfaBoyu);
 
     // A shared link may point at a question that is not on the first page.
     const filtresiz = !q.filtreDers && !q.filtreKonu && !gun && q.filtreDurum === "hepsi" && !q.arama.trim();
     const hedefSoruId = seciliSoruId;
-    if (filtresiz && hedefSoruId && !liste.some((x) => x.id === hedefSoruId)) {
+    if (offset === 0 && filtresiz && hedefSoruId && !liste.some((x) => x.id === hedefSoruId)) {
       const { data, error } = await supabase.from("sorular").select("*").eq("id", hedefSoruId).maybeSingle();
       if (error) {
         bildir("Bağlantıdaki soru yüklenemedi. Tekrar deneyebilirsin.");
@@ -289,7 +294,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
       const gelenIdleri = new Set(liste.map((soru) => soru.id));
       return [...onceki.filter((soru) => !gelenIdleri.has(soru.id)), ...liste];
     });
-    setDahaVar(gelen.length > SAYFA_BOYUTU);
+    setDahaVar(gelen.length > sayfaBoyu);
     setAnlatimSayilari((onceki) => {
       const sayilar = { ...onceki, ...Object.fromEntries(soruIdleri.map((id) => [id, 0])) };
       cevapOzetleri.forEach((cevap) => {
@@ -297,21 +302,28 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
       });
       return sayilar;
     });
-    if (a.data) setAnlatimlar((onceki) => [
-      ...onceki.filter((x) => !soruIdleri.includes(x.soru_id)),
-      ...cevaplar.filter((x) => !engelliler.has(x.kullanici_id)),
+    // Merge, so that data of earlier pages and of the open question's answers stays.
+    const gorunenCevaplar = cevaplar.filter((x) => !engelliler.has(x.kullanici_id));
+    const cevapIdleri = new Set(anlatimIdleri);
+    setAnlatimlar((onceki) => [
+      ...onceki.filter((x) => !cevapIdleri.has(x.id)
+        && (!soruIdleri.includes(x.soru_id) || (x.soru_id === detaySecilenIdRef.current && !engelliler.has(x.kullanici_id)))),
+      ...gorunenCevaplar,
     ]);
-    if (o.data) setOylar(o.data);
-    if (r.data) setItibarlar(Object.fromEntries(r.data.map((item) => [item.kullanici_id, item])));
-    if (p.data) setProfiller(Object.fromEntries(p.data.map((x) => [x.kullanici_id, x])));
-    if (k.data) setKaydedilenler(new Set(k.data.map((x) => x.soru_id)));
-    const yuklenenFiltreAnahtari = JSON.stringify([q.filtreDers, q.filtreKonu, q.filtreZaman, q.filtreDurum, q.sirala, q.arama.trim()]);
-    setSayfa({ anahtar: yuklenenFiltreAnahtari, adet: q.adet });
+    if (o.data) setOylar((onceki) => [...onceki.filter((x) => !cevapIdleri.has(x.anlatim_id)), ...(o.data ?? [])]);
+    if (r.data) setItibarlar((onceki) => ({ ...onceki, ...Object.fromEntries((r.data ?? []).map((item) => [item.kullanici_id, item])) }));
+    if (p.data) setProfiller((onceki) => ({ ...onceki, ...Object.fromEntries((p.data ?? []).map((x) => [x.kullanici_id, x])) }));
+    if (k.data) setKaydedilenler((onceki) => new Set([
+      ...[...onceki].filter((id) => !soruIdleri.includes(id)),
+      ...(k.data ?? []).map((x) => x.soru_id),
+    ]));
+    yuklenenRef.current = { anahtar, adet: q.adet };
+    setSayfa({ anahtar, adet: q.adet });
     setYukleniyor(false);
     setSayfaYukleniyor(false);
 
     const { data: oturum } = await supabase.auth.getSession();
-    if (offset === 0 && filtresiz && oturum.session && o.data && p.data && r.data && k.data) {
+    if (q.adet === SAYFA_BOYUTU && filtresiz && oturum.session && o.data && p.data && r.data && k.data) {
       const tumAnlatimlar = cevaplar.filter((x) => !engelliler.has(x.kullanici_id));
       const tumOylar = o.data;
       const oyDagilimlari = new Map<string, { faydali: number; yetersiz: number; yanlis: number }>();
@@ -340,7 +352,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
         ])),
         anlatimlar: onbellekAnlatimlari,
         oylar: tumOylar.filter((x) => onbellekAnlatimIdleri.has(x.anlatim_id)),
-        profiller: Object.fromEntries(p.data.map((x) => [x.kullanici_id, x])),
+        profiller: Object.fromEntries((p.data ?? []).map((x) => [x.kullanici_id, x])),
         itibarlar: Object.fromEntries(r.data.map((x) => [x.kullanici_id, x])),
         kaydedilenler: new Set(k.data.map((x) => x.soru_id)),
       });
@@ -510,6 +522,9 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
         .channel("sorular-anlik-akis")
         .on("postgres_changes", { event: "*", schema: "public", table: "sorular" }, yenilemeyiPlanla)
         .on("postgres_changes", { event: "*", schema: "public", table: "anlatimlar" }, yenilemeyiPlanla)
+        .on("postgres_changes", { event: "DELETE", schema: "public", table: "anlatimlar" }, (olay) => {
+          setAnlatimlar((onceki) => onceki.filter((x) => x.id !== olay.old.id));
+        })
         .on("postgres_changes", { event: "*", schema: "public", table: "oylar" }, yenilemeyiPlanla)
         .on("postgres_changes", { event: "*", schema: "public", table: "profiller" }, yenilemeyiPlanla)
         .subscribe((durum) => {
@@ -532,7 +547,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
     // Wait only while the user is typing a search.
     const bekle = arama !== sonAramaRef.current ? 250 : 0;
     sonAramaRef.current = arama;
-    const zamanlayici = setTimeout(() => void verileriGetir(), bekle);
+    const zamanlayici = setTimeout(() => void verileriGetir(true), bekle);
     return () => clearTimeout(zamanlayici);
   }, [benimId, filtreDers, filtreKonu, filtreZaman, filtreDurum, sirala, arama, adet, verileriGetir]);
 
@@ -606,6 +621,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
       if (error) bildir("Anlatım silinemedi, tekrar dene.");
       else {
         bildir("Anlatım silindi.", "bilgi");
+        setAnlatimlar((onceki) => onceki.filter((x) => x.id !== id));
         detaylariYenile();
       }
       await verileriGetir();
@@ -929,7 +945,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
          {detayAnlatimlariYukleniyor ? "20 anlatım daha yükleniyor…" : "Aşağı kaydırdıkça diğer anlatımlar yüklenir."}
        </div>}
        {dahaVar && !seciliSoruId && <div ref={akisSonuRef} className="min-h-12 py-3 text-center text-sm text-slate-400" role="status">
-         {sayfaYukleniyor ? "20 soru daha yükleniyor…" : sayfaHatasi ? <>{sayfaHatasi} <button type="button" onClick={() => void verileriGetir()} className="ml-1 underline underline-offset-4">Tekrar dene</button></> : "Aşağı kaydırdıkça daha fazla soru yüklenir."}
+         {sayfaYukleniyor ? "20 soru daha yükleniyor…" : sayfaHatasi ? <>{sayfaHatasi} <button type="button" onClick={() => void verileriGetir(true)} className="ml-1 underline underline-offset-4">Tekrar dene</button></> : "Aşağı kaydırdıkça daha fazla soru yüklenir."}
        </div>}
       </section>}
 
