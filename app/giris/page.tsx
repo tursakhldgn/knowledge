@@ -298,7 +298,7 @@ export default function Giris() {
           <button type="button" className={baglanti} onClick={() => { setAktifSekme(kayitModu ? "giris" : "kayit"); setMesaj(""); }}>{kayitModu ? "Giriş yap" : "Kayıt ol"}</button>
         </p>
         <p className="mt-6 text-center text-xs leading-5 text-slate-500">
-          Devam ederek topluluk kurallarını ve <a href="/gizlilik" target="_blank" rel="noopener" className="underline">Gizlilik ve KVKK Aydınlatma Metni</a>’ni kabul edersin.
+          Devam ederek <a href="/kosullar" target="_blank" rel="noopener" className="underline">Kullanım Koşulları</a>’nı ve <a href="/gizlilik" target="_blank" rel="noopener" className="underline">Gizlilik ve KVKK Aydınlatma Metni</a>’ni kabul edersin.
         </p>
       </section>
     </main>

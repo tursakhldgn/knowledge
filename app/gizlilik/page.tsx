@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 const VERI_SORUMLUSU = "Ömer Turşak";
-const ILETISIM_EPOSTA = "otursak19bunu@gmail.com";
-const SON_GUNCELLEME = "17 Aralık 2026";
+const ILETISIM_EPOSTA = "otursak19@gmail.com";
+const SON_GUNCELLEME = "18 Aralık 2026";
 
 export const metadata: Metadata = {
   title: "Gizlilik ve KVKK Aydınlatma Metni | Knowledge",
