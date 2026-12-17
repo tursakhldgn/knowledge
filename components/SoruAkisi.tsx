@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { useYetkilerDurumu } from "@/lib/abonelik";
 import { DERSLER, DERS_LISTESI } from "@/lib/dersler";
 import { tumSatirlar } from "@/lib/tum-satirlar";
 import AcilisEkrani from "@/components/AcilisEkrani";
@@ -18,6 +19,7 @@ import SoruSorFormu from "@/components/soru/SoruSorFormu";
 import { type Soru, type Anlatim, type Oy, type AnlatimItibari, type Kisit, type Profil, type SikayetHedef } from "@/components/soru/tipler";
 import PaylasPaneli from "@/components/PaylasPaneli";
 import SoruFiltreleri from "@/components/SoruFiltreleri";
+import type { SoruSablonu } from "@/lib/soru-sablonlari";
 
 
 const ILK_SEBEP = "Yanlış veya yanıltıcı bilgi";
@@ -25,6 +27,8 @@ const SAYFA_BOYUTU = 20;
 
 export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" | "create" }) {
   const router = useRouter();
+  const { yetkiler, hata: soruSablonHatasi } = useYetkilerDurumu();
+  const soruSablonYetkisi = !!yetkiler?.includes("soru_sablonlari");
   const [ilk] = useState(akisOnbellegi);
   // True only when the app itself is opening on this page, not on later tab switches.
   const [acilista] = useState(() => typeof window === "undefined" || performance.now() < 8000);
@@ -57,6 +61,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   const [soruKonuTaslak, setSoruKonuTaslak] = useState("");
   const [soruBaslikTaslak, setSoruBaslikTaslak] = useState("");
   const [soruAciklamaTaslak, setSoruAciklamaTaslak] = useState("");
+  const [soruSablonu, setSoruSablonu] = useState<SoruSablonu | "">("");
   const [duzenlenenAnlatimId, setDuzenlenenAnlatimId] = useState("");
   const [anlatimTaslak, setAnlatimTaslak] = useState("");
   const deepLinkRef = useRef("");
@@ -213,7 +218,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
             .range(bas, son))),
       parcala(kisiIdleri, (idler) =>
         tumSatirlar<Profil>((bas, son) =>
-          supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url").in("kullanici_id", idler)
+          supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url, avatar_cerceve_yolu").in("kullanici_id", idler)
             .order("kullanici_id")
             .range(bas, son))),
       parcala(kisiIdleri, (idler) =>
@@ -350,16 +355,19 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
       const { data, error } = await supabase
         .from("sorular")
         // Only sent when written, so asking keeps working before the database update.
-        .insert({ ders, konu, baslik, aciklama, ...(etiketler.length ? { etiketler } : {}) })
+        .insert({ ders, konu, baslik, aciklama, ...(soruSablonYetkisi && soruSablonu ? { soru_sablonu: soruSablonu } : {}), ...(etiketler.length ? { etiketler } : {}) })
         .select("id")
         .single();
       if (error) {
-        bildir("Soru paylaşılamadı, tekrar dene.");
+        bildir(error.message.includes("DESTEKCI_GEREKLI")
+          ? "Soru şablonlarını kullanmak için aktif Destekçi üyeliği gerekli."
+          : "Soru paylaşılamadı, tekrar dene.");
         return;
       }
       setBaslik("");
       setAciklama("");
       setEtiketMetni("");
+      setSoruSablonu("");
       bildir("Sorun paylaşıldı! Akışa yönlendiriliyorsun…", "bilgi");
       router.push(data?.id ? `/sorular?soru=${data.id}` : "/sorular");
     });
@@ -415,7 +423,13 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
         bildir("Başlık en az 5 karakter olmalı.");
         return;
       }
-      const { error } = await supabase.from("sorular").update({ ders: soruDersTaslak, konu: soruKonuTaslak, baslik: baslikYeni, aciklama: soruAciklamaTaslak.trim() || null }).eq("id", soruId);
+      const { error } = await supabase.from("sorular").update({
+        ders: soruDersTaslak,
+        konu: soruKonuTaslak,
+        baslik: baslikYeni,
+        aciklama: soruAciklamaTaslak.trim() || null,
+        ...(soruSablonYetkisi ? { soru_sablonu: soruSablonu || null } : {}),
+      }).eq("id", soruId);
       if (error) {
         bildir("Soru güncellenemedi. Tekrar dene.");
         return;
@@ -581,8 +595,11 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
               kayitli={kaydedilenler.has(s.id)}
               paylas={() => setPaylasilan(s)}
               duzenleniyor={duzenlenenSoruId === s.id}
-              duzenlemeyiAc={() => { setDuzenlenenSoruId(s.id); setSoruDersTaslak(s.ders); setSoruKonuTaslak(s.konu); setSoruBaslikTaslak(s.baslik); setSoruAciklamaTaslak(s.aciklama ?? ""); }}
+              duzenlemeyiAc={() => { setDuzenlenenSoruId(s.id); setSoruDersTaslak(s.ders); setSoruKonuTaslak(s.konu); setSoruBaslikTaslak(s.baslik); setSoruAciklamaTaslak(s.aciklama ?? ""); setSoruSablonu(s.soru_sablonu ?? ""); }}
               duzenlemeyiKapat={() => setDuzenlenenSoruId("")}
+              soruSablonu={soruSablonu}
+              setSoruSablonu={setSoruSablonu}
+              soruSablonYetkisi={soruSablonYetkisi}
               kisitli={!!anlatimKisiti}
               taslak={yeniAnlatim[s.id] ?? ""}
               setTaslak={(v) => setYeniAnlatim((x) => ({ ...x, [s.id]: v }))}
@@ -602,7 +619,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
        )}
       </section>}
 
-      {mode === "create" && <SoruSorFormu paylasiliyor={!!islemde["soru-ekle"]} {...{ ders, setDers, konu, setKonu, baslik, setBaslik, aciklama, setAciklama, etiketMetni, setEtiketMetni, soruEkle, mesaj, mesajTuru }} />}
+      {mode === "create" && <SoruSorFormu paylasiliyor={!!islemde["soru-ekle"]} {...{ ders, setDers, konu, setKonu, baslik, setBaslik, aciklama, setAciklama, etiketMetni, setEtiketMetni, soruSablonu, setSoruSablonu, soruSablonYetkisi, soruSablonHatasi, soruEkle, mesaj, mesajTuru }} />}
       {sikayetHedef && <SikayetPenceresi kapat={() => setSikayetHedef(null)} gonderiliyor={!!islemde[`sikayet-${sikayetHedef.id}`]} {...{ sikayetHedef, sikayetGonder, sikayetSebebi, setSikayetSebebi, sikayetAciklamasi, setSikayetAciklamasi }} />}
     </main>
   );

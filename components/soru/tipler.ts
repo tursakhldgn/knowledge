@@ -1,9 +1,12 @@
+import type { SoruSablonu } from "@/lib/soru-sablonlari";
+
 export type Soru = {
   id: string;
   ders: string;
   konu: string;
   baslik: string;
   aciklama: string | null;
+  soru_sablonu?: SoruSablonu | null;
   etiketler?: string[];
   olusturma_tarihi: string;
   kullanici_id: string;
@@ -41,6 +44,7 @@ export type Profil = {
   kullanici_id: string;
   takma_ad: string | null;
   avatar_url: string | null;
+  avatar_cerceve_yolu?: string | null;
 };
 
 export type SikayetHedef = { tur: "soru" | "anlatim"; id: string };

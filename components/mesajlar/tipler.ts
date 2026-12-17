@@ -2,6 +2,7 @@ export type Kisi = {
   kullanici_id: string;
   takma_ad: string;
   avatar_url: string | null;
+  avatar_cerceve_yolu: string | null;
 };
 
 export type Mesaj = {

@@ -2,14 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { supabase } from "@/lib/supabase";
+import ProfilGorseli from "@/components/ProfilGorseli";
 
 type SiraKullanicisi = {
   sira: number;
   kullanici_id: string;
   takma_ad: string | null;
   avatar_url: string | null;
+  avatar_cerceve_yolu?: string | null;
   puan: number;
   anlatim_sayisi: number;
 };
@@ -44,7 +45,23 @@ export default function Siralama() {
         return;
       }
 
-      setListe((data ?? []) as SiraKullanicisi[]);
+      const siralama = (data ?? []) as SiraKullanicisi[];
+      const kullaniciIdleri = siralama.map((kisi) => kisi.kullanici_id);
+      if (kullaniciIdleri.length) {
+        const { data: profiller, error: profilHatasi } = await supabase
+          .from("profil_kartlari")
+          .select("kullanici_id, avatar_cerceve_yolu")
+          .in("kullanici_id", kullaniciIdleri);
+        if (!aktif) return;
+        if (profilHatasi) {
+          setHata("Profil görselleri yüklenemedi. Biraz sonra tekrar dene.");
+          setYukleniyor(false);
+          return;
+        }
+        const cerceveler = new Map((profiller ?? []).map((profil) => [profil.kullanici_id, profil.avatar_cerceve_yolu]));
+        siralama.forEach((kisi) => { kisi.avatar_cerceve_yolu = cerceveler.get(kisi.kullanici_id) ?? null; });
+      }
+      setListe(siralama);
       setHata("");
       setYukleniyor(false);
     }
@@ -106,9 +123,7 @@ export default function Siralama() {
             <article key={kisi.kullanici_id} className={`grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-white/5 px-4 py-3.5 last:border-0 sm:grid-cols-[4rem_minmax(0,1fr)_7rem_7rem] ${kisi.kullanici_id === benimId ? "bg-cyan-300/5" : ""}`}>
               <span className={`text-center text-sm font-bold ${index < 3 ? "text-amber-200" : "text-slate-500"}`}>#{index + 1}</span>
               <div className="flex min-w-0 items-center gap-3">
-                <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-slate-800 text-sm font-semibold text-cyan-100">
-                  {kisi.avatar_url ? <Image src={kisi.avatar_url} alt="" fill sizes="40px" unoptimized className="object-cover" /> : (kisi.takma_ad?.[0] ?? "?").toUpperCase()}
-                </span>
+                <ProfilGorseli avatarUrl={kisi.avatar_url} cerceveYolu={kisi.avatar_cerceve_yolu} ad={kisi.takma_ad} boyut="h-10 w-10" sizes="40px" />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-100">{kisi.takma_ad ? `@${kisi.takma_ad}` : "İsimsiz öğrenci"}</p>
                   {kisi.kullanici_id === benimId && <p className="text-xs text-cyan-300">Sen</p>}

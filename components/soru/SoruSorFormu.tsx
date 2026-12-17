@@ -1,7 +1,9 @@
 import { DERSLER, DERS_LISTESI } from "@/lib/dersler";
+import type { SoruSablonu } from "@/lib/soru-sablonlari";
 import { KUTU } from "./tipler";
+import SoruSablonuSecici from "./SoruSablonuSecici";
 
-export default function SoruSorFormu({ ders, setDers, konu, setKonu, baslik, setBaslik, aciklama, setAciklama, etiketMetni, setEtiketMetni, soruEkle, paylasiliyor, mesaj, mesajTuru }: {
+export default function SoruSorFormu({ ders, setDers, konu, setKonu, baslik, setBaslik, aciklama, setAciklama, etiketMetni, setEtiketMetni, soruSablonu, setSoruSablonu, soruSablonYetkisi, soruSablonHatasi, soruEkle, paylasiliyor, mesaj, mesajTuru }: {
   ders: string;
   setDers: (v: string) => void;
   konu: string;
@@ -12,6 +14,10 @@ export default function SoruSorFormu({ ders, setDers, konu, setKonu, baslik, set
   setAciklama: (v: string) => void;
   etiketMetni: string;
   setEtiketMetni: (v: string) => void;
+  soruSablonu: SoruSablonu | "";
+  setSoruSablonu: (v: SoruSablonu | "") => void;
+  soruSablonYetkisi: boolean;
+  soruSablonHatasi: string | null;
   soruEkle: () => unknown;
   paylasiliyor: boolean;
   mesaj: string;
@@ -67,6 +73,9 @@ export default function SoruSorFormu({ ders, setDers, konu, setKonu, baslik, set
           value={etiketMetni}
           onChange={(e) => setEtiketMetni(e.target.value)}
         />
+        {soruSablonHatasi
+          ? <p role="alert" className="text-sm text-rose-300">{soruSablonHatasi}</p>
+          : <SoruSablonuSecici value={soruSablonu} onChange={setSoruSablonu} destekci={soruSablonYetkisi} />}
         <button
           onClick={soruEkle}
           disabled={paylasiliyor}

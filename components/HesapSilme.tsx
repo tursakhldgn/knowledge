@@ -49,10 +49,14 @@ export default function HesapSilme() {
         if (girisHata) throw new Error("Şifre yanlış. Lütfen tekrar dene.");
       }
 
-      // Storage files can't be removed from SQL, so delete avatars here first.
-      const { data: dosyalar } = await supabase.storage.from("avatarlar").list(userId, { limit: 1000 });
-      if (dosyalar?.length) {
-        await supabase.storage.from("avatarlar").remove(dosyalar.map(d => `${userId}/${d.name}`));
+      // Storage files can't be removed from SQL, so remove profile images first.
+      for (const bucket of ["avatarlar", "profil-cerceveleri"]) {
+        const { data: dosyalar, error: listeHatasi } = await supabase.storage.from(bucket).list(userId, { limit: 1000 });
+        if (listeHatasi) throw new Error("Profil görselleri kaldırılamadı. Biraz sonra tekrar dene.");
+        if (dosyalar?.length) {
+          const { error: silmeHatasi } = await supabase.storage.from(bucket).remove(dosyalar.map((dosya) => `${userId}/${dosya.name}`));
+          if (silmeHatasi) throw new Error("Profil görselleri kaldırılamadı. Biraz sonra tekrar dene.");
+        }
       }
 
       const { error } = await supabase.rpc("hesabimi_sil");
@@ -81,7 +85,7 @@ export default function HesapSilme() {
     <h1 className="text-2xl font-bold">Hesabı sil</h1>
     <p className="mt-2 text-sm leading-6 text-slate-400">Bu işlem geri alınamaz. Hesabını sildiğinde şunlar kalıcı olarak kaldırılır:</p>
     <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-6 text-slate-300">
-      <li>Profilin, profil fotoğrafın ve takip bağlantıların</li>
+      <li>Profilin, profil fotoğrafın, çerçeve görselin ve takip bağlantıların</li>
       <li>Sorduğun sorular (altlarındaki anlatımlarla birlikte) ve yazdığın anlatımlar</li>
       <li>Verdiğin oylar, mesajların ve bildirimlerin</li>
       <li>Uçtan uca şifreleme anahtarların</li>

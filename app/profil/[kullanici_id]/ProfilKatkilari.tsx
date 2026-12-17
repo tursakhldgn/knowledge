@@ -2,15 +2,16 @@
 
 import { PROFIL_RENKLERI } from "@/lib/abonelik";
 import Link from "next/link";
-import Image from "next/image";
+import ProfilGorseli from "@/components/ProfilGorseli";
+import { soruArkaPlanStili } from "@/lib/soru-sablonlari";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { supabase } from "@/lib/supabase";
 import RozetGorseli from "@/components/RozetGorseli";
 
-type Profil = { kullanici_id: string; takma_ad: string | null; avatar_url: string | null; biyografi?: string | null; ad?: string | null };
-type Soru = { id: string; ders: string; konu: string; baslik: string; aciklama: string | null; olusturma_tarihi: string };
+type Profil = { kullanici_id: string; takma_ad: string | null; avatar_url: string | null; avatar_cerceve_yolu?: string | null; biyografi?: string | null; ad?: string | null };
+type Soru = { id: string; ders: string; konu: string; baslik: string; aciklama: string | null; soru_sablonu?: string | null; olusturma_tarihi: string };
 type Anlatim = { id: string; soru_id: string; icerik: string; olusturma_tarihi: string };
 type AnlatimItibari = { anlatim_sayisi: number; oy_sayisi: number; faydali_sayisi: number; yetersiz_sayisi: number; yanlis_sayisi: number; guven_yuzdesi: number; rozet: string | null; olumsuz_rozet: string | null; rozet_seviyesi?: number; askidaki_rozet?: string | null; son_donem_oy?: number; son_donem_guven_yuzdesi?: number };
 // Badge ladder: name and what it takes (explanations, ratings, minimum confidence %).
@@ -59,8 +60,8 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
       const engel = await supabase.from("dm_engellemeleri").select("engellenen_id").eq("engelleyen_id", uid).eq("engellenen_id", kullaniciId).maybeSingle();
       if (aktif) setEngelli(!!engel.data);
       const [profilSonucu, soruSonucu, anlatimSonucu, takipciler, takipEdilenler, benimTakibim] = await Promise.all([
-        supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url, biyografi, ad").eq("kullanici_id", kullaniciId).maybeSingle(),
-        supabase.from("sorular").select("id, ders, konu, baslik, aciklama, olusturma_tarihi", { count: "exact" }).eq("kullanici_id", kullaniciId).order("olusturma_tarihi", { ascending: false }).limit(100),
+        supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url, avatar_cerceve_yolu, biyografi, ad").eq("kullanici_id", kullaniciId).maybeSingle(),
+        supabase.from("sorular").select("id, ders, konu, baslik, aciklama, soru_sablonu, olusturma_tarihi", { count: "exact" }).eq("kullanici_id", kullaniciId).order("olusturma_tarihi", { ascending: false }).limit(100),
         supabase.from("anlatimlar").select("id, soru_id, icerik, olusturma_tarihi", { count: "exact" }).eq("kullanici_id", kullaniciId).order("olusturma_tarihi", { ascending: false }).limit(100),
         supabase.from("profil_takipleri").select("takip_eden_id", { count: "exact", head: true }).eq("takip_edilen_id", kullaniciId),
         supabase.from("profil_takipleri").select("takip_edilen_id", { count: "exact", head: true }).eq("takip_eden_id", kullaniciId),
@@ -136,9 +137,7 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
   return <main data-app-theme="light" className="mx-auto min-h-dvh min-w-0 w-full max-w-2xl overflow-x-hidden px-4 pt-4 pb-28 text-slate-100 sm:px-6">
     {yukleniyor ? <p className="py-16 text-center text-slate-400">Profil yükleniyor…</p> : hata && !profil ? <p role="alert" className="rounded-2xl border border-rose-300/20 bg-rose-300/10 p-5 text-rose-200">{hata}</p> : profil && <>
       <header className="flex items-center gap-5 py-5 sm:gap-10">
-        <span className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-blue-500 bg-slate-800 text-3xl font-bold text-white sm:h-32 sm:w-32" style={{ borderColor: PROFIL_RENKLERI.find((r) => r.id === benimDestek?.renk)?.kod }}>
-          {profil.avatar_url ? <Image src={profil.avatar_url} alt={`${profil.takma_ad ?? "Kullanıcı"} profil fotoğrafı`} fill sizes="128px" unoptimized className="object-cover" /> : profil.takma_ad?.[0]?.toLocaleUpperCase("tr-TR") ?? "?"}
-        </span>
+        <ProfilGorseli avatarUrl={profil.avatar_url} cerceveYolu={profil.avatar_cerceve_yolu} ad={profil.takma_ad} boyut="h-24 w-24 sm:h-32 sm:w-32" sizes="128px" avatarCercevesi="border-2 border-blue-500 bg-slate-800 text-3xl text-white sm:text-4xl" cerceveRengi={PROFIL_RENKLERI.find((r) => r.id === benimDestek?.renk)?.kod} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-3"><h1 className="truncate text-xl font-semibold">{profil.ad || "İsimsiz"}</h1>{itibar?.rozet && <button type="button" onClick={() => sekmeyeGit("rozetler")} title={`${itibar.rozet} rozeti`} aria-label={`${itibar.rozet} rozeti, rozetleri gör`} className="-m-1 rounded-full p-1 hover:bg-white/5"><RozetGorseli seviye={ROZETLER.indexOf(itibar.rozet) + 1} boyut={26} /></button>}{benimDestek?.rozet && <span className="rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-xs font-semibold text-cyan-200">Destekçi</span>}{benimProfilim && <span className="rounded-full bg-white/5 px-3 py-1 text-xs text-slate-400">Profilim</span>}</div>
           <div className="mt-4 flex justify-between gap-2 text-center text-xs sm:max-w-md sm:justify-start sm:gap-8 sm:text-sm">
@@ -175,7 +174,7 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
           {anlatimlar.length ? anlatimlar.map((anlatim) => <Link key={anlatim.id} href={`/sorular?anlatim=${anlatim.id}#anlatim-${anlatim.id}`} className="block min-w-0 py-4 hover:bg-white/[0.03]"><p className="text-xs text-slate-500">{tarihYaz(anlatim.olusturma_tarihi)}</p><p className="mt-2 break-words whitespace-pre-wrap text-sm leading-6 text-slate-200">{anlatim.icerik}</p></Link>) : <p className="py-10 text-center text-sm text-slate-500">Henüz anlatım paylaşılmamış.</p>}
         </section>
         <section role="tabpanel" hidden={aktifSekme !== "sorular"} className="min-w-0 w-full divide-y divide-white/10">
-          {sorular.length ? sorular.map((soru) => <Link key={soru.id} href={`/sorular?soru=${soru.id}#soru-${soru.id}`} className="block min-w-0 py-4 hover:bg-white/[0.03]"><p className="break-words text-xs text-blue-300">{soru.ders} · {soru.konu} · {tarihYaz(soru.olusturma_tarihi)}</p><h2 className="mt-2 break-words font-semibold">{soru.baslik}</h2>{soru.aciklama && <p className="mt-2 line-clamp-3 break-words whitespace-pre-wrap text-sm leading-6 text-slate-400">{soru.aciklama}</p>}</Link>) : <p className="py-10 text-center text-sm text-slate-500">Henüz soru paylaşılmamış.</p>}
+          {sorular.length ? sorular.map((soru) => <Link key={soru.id} href={`/sorular?soru=${soru.id}#soru-${soru.id}`} className="block min-w-0 rounded-2xl border-b border-white/10 px-4 py-4 hover:bg-white/[0.03]" style={soruArkaPlanStili(soru.soru_sablonu)}><p className="break-words text-xs text-blue-300">{soru.ders} · {soru.konu} · {tarihYaz(soru.olusturma_tarihi)}</p><h2 className="mt-2 break-words font-semibold">{soru.baslik}</h2>{soru.aciklama && <p className="mt-2 line-clamp-3 break-words whitespace-pre-wrap text-sm leading-6 text-slate-300">{soru.aciklama}</p>}</Link>) : <p className="py-10 text-center text-sm text-slate-500">Henüz soru paylaşılmamış.</p>}
         </section>
         <section role="tabpanel" aria-label="Rozetler" hidden={aktifSekme !== "rozetler"} className="min-w-0 w-full">
           <RozetlerBolumu itibar={itibar} kendiProfilim={benimProfilim} />

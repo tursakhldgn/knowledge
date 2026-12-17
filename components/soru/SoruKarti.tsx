@@ -1,10 +1,13 @@
 import { DERSLER, DERS_LISTESI } from "@/lib/dersler";
+import type { SoruSablonu } from "@/lib/soru-sablonlari";
+import { soruArkaPlanStili } from "@/lib/soru-sablonlari";
 import { useEffect, useRef } from "react";
 import Yazar from "./Yazar";
 import AnlatimKarti from "./AnlatimKarti";
+import SoruSablonuSecici from "./SoruSablonuSecici";
 import { KUTU, type Soru, type Anlatim, type Oy, type AnlatimItibari, type Profil } from "./tipler";
 
-export default function SoruKarti({ s, buSorununAnlatimlari, oylar, profil, profiller, itibarlar, benimId, islemde, kayitli, kaydetDegistir, paylas, duzenleniyor, duzenlemeyiAc, duzenlemeyiKapat, soruDersTaslak, setSoruDersTaslak, soruKonuTaslak, setSoruKonuTaslak, soruBaslikTaslak, setSoruBaslikTaslak, soruAciklamaTaslak, setSoruAciklamaTaslak, soruGuncelle, soruSil, sikayetEt, duzenlenenAnlatimId, setDuzenlenenAnlatimId, anlatimTaslak, setAnlatimTaslak, anlatimGuncelle, anlatimSil, oyVer, kisitli, taslak, setTaslak, anlatimHatasi, anlatimEkle }: {
+export default function SoruKarti({ s, buSorununAnlatimlari, oylar, profil, profiller, itibarlar, benimId, islemde, kayitli, kaydetDegistir, paylas, duzenleniyor, duzenlemeyiAc, duzenlemeyiKapat, soruDersTaslak, setSoruDersTaslak, soruKonuTaslak, setSoruKonuTaslak, soruBaslikTaslak, setSoruBaslikTaslak, soruAciklamaTaslak, setSoruAciklamaTaslak, soruSablonu, setSoruSablonu, soruSablonYetkisi, soruGuncelle, soruSil, sikayetEt, duzenlenenAnlatimId, setDuzenlenenAnlatimId, anlatimTaslak, setAnlatimTaslak, anlatimGuncelle, anlatimSil, oyVer, kisitli, taslak, setTaslak, anlatimHatasi, anlatimEkle }: {
   s: Soru;
   buSorununAnlatimlari: Anlatim[];
   oylar: Oy[];
@@ -27,6 +30,9 @@ export default function SoruKarti({ s, buSorununAnlatimlari, oylar, profil, prof
   setSoruBaslikTaslak: (v: string) => void;
   soruAciklamaTaslak: string;
   setSoruAciklamaTaslak: (v: string) => void;
+  soruSablonu: SoruSablonu | "";
+  setSoruSablonu: (v: SoruSablonu | "") => void;
+  soruSablonYetkisi: boolean;
   soruGuncelle: (id: string) => unknown;
   soruSil: (id: string) => unknown;
   sikayetEt: (tur: "soru" | "anlatim", id: string) => void;
@@ -82,6 +88,7 @@ export default function SoruKarti({ s, buSorununAnlatimlari, oylar, profil, prof
             <article
               id={`soru-${s.id}`}
               className="border-b border-white/10 pb-6 sm:rounded-2xl sm:border sm:bg-slate-900 sm:p-5"
+              style={soruArkaPlanStili(s.soru_sablonu)}
             >
               <div className="flex items-center justify-between gap-3">
                 <Yazar p={profil} itibarlar={itibarlar} />
@@ -101,6 +108,7 @@ export default function SoruKarti({ s, buSorununAnlatimlari, oylar, profil, prof
                   </div>
                   <input className={KUTU} maxLength={180} value={soruBaslikTaslak} onChange={(e) => setSoruBaslikTaslak(e.target.value)} aria-label="Soru başlığı" />
                   <textarea className={KUTU} rows={3} maxLength={2000} value={soruAciklamaTaslak} onChange={(e) => setSoruAciklamaTaslak(e.target.value)} placeholder="Açıklama (isteğe bağlı)" aria-label="Soru açıklaması" />
+                  {soruSablonYetkisi && <SoruSablonuSecici value={soruSablonu} onChange={setSoruSablonu} destekci />}
                   <div className="flex flex-wrap gap-3">
                     <button onClick={() => void soruGuncelle(s.id)} className="min-h-10 rounded-lg bg-cyan-300 px-4 py-2 font-semibold text-slate-950">Değişiklikleri kaydet</button>
                     <button onClick={() => duzenlemeyiKapat()} className="min-h-10 rounded-lg border border-white/10 px-4 py-2 text-slate-300">Vazgeç</button>

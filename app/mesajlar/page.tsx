@@ -261,7 +261,7 @@ export default function Mesajlar() {
       const [kisilerSonucu, mesajlarSonucu] = await Promise.all([
         supabase
           .from("profil_kartlari")
-          .select("kullanici_id, takma_ad, avatar_url")
+          .select("kullanici_id, takma_ad, avatar_url, avatar_cerceve_yolu")
           .not("takma_ad", "is", null)
           .neq("kullanici_id", uid)
           .order("takma_ad")

@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import ProfilGorseli from "@/components/ProfilGorseli";
 
 type Bildirim = {
   id: string;
@@ -15,7 +15,7 @@ type Bildirim = {
   okundu_at: string | null;
 };
 
-type ProfilKarti = { kullanici_id: string; takma_ad: string | null; avatar_url: string | null };
+type ProfilKarti = { kullanici_id: string; takma_ad: string | null; avatar_url: string | null; avatar_cerceve_yolu?: string | null };
 
 export default function Bildirimler() {
   const router = useRouter();
@@ -46,7 +46,7 @@ export default function Bildirimler() {
     if (gonderenler.length) {
       const { data: kartlar } = await supabase
         .from("profil_kartlari")
-        .select("kullanici_id, takma_ad, avatar_url")
+        .select("kullanici_id, takma_ad, avatar_url, avatar_cerceve_yolu")
         .in("kullanici_id", gonderenler);
       const harita: Record<string, ProfilKarti> = {};
       (kartlar ?? []).forEach((kart) => { harita[kart.kullanici_id] = kart; });
@@ -124,9 +124,9 @@ export default function Bildirimler() {
             : item.anlatim_id ? `/sorular?anlatim=${item.anlatim_id}#anlatim-${item.anlatim_id}` : "/sorular";
           return (
             <Link key={item.id} href={href} onClick={() => { if (!item.okundu_at) void okunduYap(item.id); }} className={`flex items-center gap-4 border-b border-white/5 p-4 transition last:border-b-0 hover:bg-white/5 sm:p-5 ${item.okundu_at ? "" : "bg-cyan-300/[0.06]"}`}>
-              <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-slate-800 text-lg text-cyan-100">
-                {profil?.avatar_url ? <Image src={profil.avatar_url} alt="" fill sizes="48px" unoptimized className="object-cover" /> : profil?.takma_ad?.[0]?.toLocaleUpperCase("tr-TR") ?? "?"}
-                <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-slate-900 bg-cyan-300 text-[10px] text-slate-950">{item.tur === "mesaj" ? "✉" : item.tur === "cevap" ? "✎" : "↑"}</span>
+              <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-visible">
+                <ProfilGorseli avatarUrl={profil?.avatar_url ?? null} cerceveYolu={profil?.avatar_cerceve_yolu} ad={profil?.takma_ad ?? null} boyut="h-12 w-12" sizes="48px" />
+                <span className="absolute -bottom-0.5 -right-0.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 border-slate-900 bg-cyan-300 text-[10px] text-slate-950">{item.tur === "mesaj" ? "✉" : item.tur === "cevap" ? "✎" : "↑"}</span>
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm leading-6 text-slate-200"><strong className="font-semibold text-white">{profil?.takma_ad ? `@${profil.takma_ad}` : "Bir kullanıcı"}</strong>{item.tur === "mesaj" ? " sana özel mesaj gönderdi." : item.tur === "cevap" ? " soruna anlatım yazdı." : " anlatımına faydalı oy verdi."}</span>
