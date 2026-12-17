@@ -7,6 +7,7 @@ export type AkisOnbellegi = {
   benimId: string;
   sorular: Soru[];
   anlatimlar: Anlatim[];
+  anlatimSayilari: Record<string, number>;
   oylar: Oy[];
   profiller: Record<string, Profil>;
   itibarlar: Record<string, AnlatimItibari>;

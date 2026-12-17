@@ -41,14 +41,14 @@ export default function AnlatimKarti({ a, oylar, benimId, profil, itibarlar, duz
                       id={`anlatim-${a.id}`}
                       className={thread ? "relative py-4 text-sm" : `rounded-2xl border p-4 text-sm ${enIyi ? "border-cyan-300/40 bg-cyan-300/5" : "border-white/10 bg-slate-950/50"}`}
                     >
-                      {enIyi && <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-cyan-200"><FiAward aria-hidden="true" className="h-4 w-4" />Öne çıkan anlatım</p>}
+                      {enIyi && <p className="question-card__meta mb-3 flex items-center gap-1.5 text-xs font-semibold"><FiAward aria-hidden="true" className="h-4 w-4" />Öne çıkan anlatım</p>}
                       <Yazar p={profil} itibarlar={itibarlar} />
                       <div className={thread ? "ml-12 mt-3" : ""}>
                       {duzenleniyor ? (
                         <div className="mt-3 flex flex-col gap-3">
                           <textarea className={KUTU} rows={4} maxLength={5000} value={anlatimTaslak} onChange={(e) => setAnlatimTaslak(e.target.value)} aria-label="Anlatım içeriği" />
                           <div className="flex flex-wrap gap-3">
-                            <button onClick={() => void anlatimGuncelle(a.id)} className="min-h-10 rounded-lg bg-cyan-300 px-4 py-2 font-semibold text-slate-950">Değişiklikleri kaydet</button>
+                            <button onClick={() => void anlatimGuncelle(a.id)} className="question-card__primary min-h-10 rounded-xl px-4 py-2 font-semibold">Değişiklikleri kaydet</button>
                             <button onClick={() => duzenlemeyiKapat()} className="min-h-10 rounded-lg border border-white/10 px-4 py-2 text-slate-300">Vazgeç</button>
                           </div>
                         </div>
@@ -63,12 +63,12 @@ export default function AnlatimKarti({ a, oylar, benimId, profil, itibarlar, duz
                         <div className="mt-3 flex items-center gap-2">
                           <div className="flex items-center gap-2" role="group" aria-label="Anlatımı değerlendir">
                             <button type="button" {...oyDugmesi("faydali", "Faydalı")}
-                              className={`${hap} ${benimOy === "faydali" ? "border-cyan-300 bg-cyan-300/15 text-cyan-200" : "border-white/10 text-slate-200 hover:bg-white/5"}`}>
+                              className={`${hap} question-card__vote ${benimOy === "faydali" ? "question-card__vote--selected" : ""}`}>
                               <FiThumbsUp aria-hidden="true" className={`h-4 w-4 ${benimOy === "faydali" ? "fill-current" : ""}`} />
                               Faydalı{sayi("faydali") > 0 && <span className="tabular-nums">{sayi("faydali")}</span>}
                             </button>
                             <button type="button" {...oyDugmesi("yetersiz", "Yeterince faydalı değil")} title="Yeterince faydalı değil"
-                              className={`${hap} ${benimOy === "yetersiz" ? "border-amber-300 bg-amber-300/15 text-amber-200" : "border-white/10 text-slate-300 hover:bg-white/5"}`}>
+                              className={`${hap} ${benimOy === "yetersiz" ? "border-amber-500 bg-amber-100 text-amber-900" : "border-slate-300/30 text-slate-300 hover:bg-slate-500/10"}`}>
                               <FiThumbsDown aria-hidden="true" className={`h-4 w-4 ${benimOy === "yetersiz" ? "fill-current" : ""}`} />
                               {sayi("yetersiz") > 0 && <span className="tabular-nums">{sayi("yetersiz")}</span>}
                             </button>

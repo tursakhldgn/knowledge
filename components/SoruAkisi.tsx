@@ -4,7 +4,7 @@ import { etiketleriAyir } from "@/lib/etiket";
 import Hikayeler from "@/components/hikaye/Hikayeler";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { useYetkilerDurumu } from "@/lib/abonelik";
 import { DERSLER, DERS_LISTESI } from "@/lib/dersler";
@@ -20,6 +20,8 @@ import { type Soru, type Anlatim, type Oy, type AnlatimItibari, type Kisit, type
 import PaylasPaneli from "@/components/PaylasPaneli";
 import SoruFiltreleri from "@/components/SoruFiltreleri";
 import type { SoruSablonu } from "@/lib/soru-sablonlari";
+import { FiPlus } from "react-icons/fi";
+import { anlatimPuani } from "@/lib/anlatim-siralama";
 
 
 const ILK_SEBEP = "Yanlış veya yanıltıcı bilgi";
@@ -27,6 +29,9 @@ const SAYFA_BOYUTU = 20;
 
 export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" | "create" }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const routeSoruId = searchParams.get("soru") ?? "";
+  const routeAnlatimId = searchParams.get("anlatim") ?? "";
   const { yetkiler, hata: soruSablonHatasi } = useYetkilerDurumu();
   const soruSablonYetkisi = !!yetkiler?.includes("soru_sablonlari");
   const [ilk] = useState(akisOnbellegi);
@@ -34,6 +39,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   const [acilista] = useState(() => typeof window === "undefined" || performance.now() < 8000);
   const [sorular, setSorular] = useState<Soru[]>(ilk?.sorular ?? []);
   const [anlatimlar, setAnlatimlar] = useState<Anlatim[]>(ilk?.anlatimlar ?? []);
+  const [anlatimSayilari, setAnlatimSayilari] = useState<Record<string, number>>(ilk?.anlatimSayilari ?? {});
   const [oylar, setOylar] = useState<Oy[]>(ilk?.oylar ?? []);
   const [itibarlar, setItibarlar] = useState<Record<string, AnlatimItibari>>(ilk?.itibarlar ?? {});
   const [anlatimKisiti, setAnlatimKisiti] = useState<Kisit | null>(null);
@@ -69,6 +75,11 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   const [yukleniyor, setYukleniyor] = useState(!ilk);
   const [kaydedilenler, setKaydedilenler] = useState<Set<string>>(ilk?.kaydedilenler ?? new Set());
   const [paylasilan, setPaylasilan] = useState<Soru | null>(null);
+  const [anlatimSoruHedefi, setAnlatimSoruHedefi] = useState<{ anlatimId: string; soruId: string } | null>(null);
+  const seciliSoruId = routeSoruId || (anlatimSoruHedefi?.anlatimId === routeAnlatimId ? anlatimSoruHedefi.soruId : "");
+  const [detayAnlatimlariYukleniyor, setDetayAnlatimlariYukleniyor] = useState(false);
+  const [detayAnlatimHatasi, setDetayAnlatimHatasi] = useState("");
+  const [detayYenileme, setDetayYenileme] = useState(0);
   const [islemde, setIslemde] = useState<Record<string, boolean>>({});
   const islemdeRef = useRef<Set<string>>(new Set());
   const [sikayetHedef, setSikayetHedef] = useState<SikayetHedef | null>(null);
@@ -79,6 +90,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   const istekNoRef = useRef(0);
   const uygulananRef = useRef(0);
   const sonAramaRef = useRef("");
+  const detayYuklenenRef = useRef(new Set<string>());
 
   // A changed filter starts again from the first page.
   const filtreAnahtari = JSON.stringify([filtreDers, filtreKonu, filtreZaman, filtreDurum, sirala, arama.trim()]);
@@ -180,13 +192,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
 
     // A shared link may point at a question that is not on the first page.
     const filtresiz = !q.filtreDers && !q.filtreKonu && !gun && q.filtreDurum === "hepsi" && !q.arama.trim();
-    const params = new URLSearchParams(window.location.search);
-    let hedefSoruId = params.get("soru");
-    const hedefAnlatimId = params.get("anlatim");
-    if (filtresiz && hedefAnlatimId) {
-      const { data } = await supabase.from("anlatimlar").select("soru_id").eq("id", hedefAnlatimId).maybeSingle();
-      hedefSoruId = data?.soru_id ?? hedefSoruId;
-    }
+    const hedefSoruId = seciliSoruId;
     if (filtresiz && hedefSoruId && !liste.some((x) => x.id === hedefSoruId)) {
       const { data } = await supabase.from("sorular").select("*").eq("id", hedefSoruId).maybeSingle();
       if (data) liste.unshift(data as Soru);
@@ -197,19 +203,22 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
 
     const soruIdleri = liste.map((x) => x.id);
     const [a, k] = await Promise.all([
-      parcala(soruIdleri, (idler) =>
-        tumSatirlar<Anlatim>((bas, son) =>
-          supabase.from("anlatimlar").select("*").in("soru_id", idler)
-            .order("olusturma_tarihi", { ascending: true }).order("id")
-            .range(bas, son))),
+      supabase.rpc("akis_one_cikan_anlatimlar", { p_soru_idler: soruIdleri }),
       parcala(soruIdleri, (idler) =>
         tumSatirlar<{ soru_id: string }>((bas, son) =>
           supabase.from("kaydedilen_sorular").select("soru_id").in("soru_id", idler)
             .order("soru_id")
             .range(bas, son))),
     ]);
-    const anlatimIdleri = (a.data ?? []).map((x) => x.id);
-    const kisiIdleri = [...new Set([...liste, ...(a.data ?? [])].map((x) => x.kullanici_id))];
+    if (a.error) {
+      bildir("Anlatımlar yüklenemedi. Sayfayı yenileyip tekrar dene.");
+      setYukleniyor(false);
+      return;
+    }
+    const cevapOzetleri = (a.data ?? []) as (Anlatim & { anlatim_sayisi?: number })[];
+    const cevaplar = cevapOzetleri as Anlatim[];
+    const anlatimIdleri = cevaplar.map((x) => x.id);
+    const kisiIdleri = [...new Set([...liste, ...cevaplar].map((x) => x.kullanici_id))];
     const [o, p, r] = await Promise.all([
       parcala(anlatimIdleri, (idler) =>
         tumSatirlar<Oy>((bas, son) =>
@@ -227,12 +236,27 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
             .order("kullanici_id")
             .range(bas, son))),
     ]);
+    if (o.error || p.error || r.error || k.error) {
+      bildir("Akış bilgileri yüklenemedi. Sayfayı yenileyip tekrar dene.");
+      setYukleniyor(false);
+      return;
+    }
     if (eskidi()) return;
     uygulananRef.current = istekNo;
 
     setSorular(liste);
     setDahaVar(gelen.length > q.adet);
-    if (a.data) setAnlatimlar(a.data.filter((x) => !engelliler.has(x.kullanici_id)));
+    setAnlatimSayilari((onceki) => {
+      const sayilar = { ...onceki, ...Object.fromEntries(soruIdleri.map((id) => [id, 0])) };
+      cevapOzetleri.forEach((cevap) => {
+        if (typeof cevap.anlatim_sayisi === "number") sayilar[cevap.soru_id] = cevap.anlatim_sayisi;
+      });
+      return sayilar;
+    });
+    if (a.data) setAnlatimlar((onceki) => [
+      ...onceki.filter((x) => !soruIdleri.includes(x.soru_id)),
+      ...cevaplar.filter((x) => !engelliler.has(x.kullanici_id)),
+    ]);
     if (o.data) setOylar(o.data);
     if (r.data) setItibarlar(Object.fromEntries(r.data.map((item) => [item.kullanici_id, item])));
     if (p.data) setProfiller(Object.fromEntries(p.data.map((x) => [x.kullanici_id, x])));
@@ -240,18 +264,41 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
     setYukleniyor(false);
 
     const { data: oturum } = await supabase.auth.getSession();
-    if (filtresiz && oturum.session && a.data && o.data && p.data && r.data && k.data) {
+    if (filtresiz && oturum.session && o.data && p.data && r.data && k.data) {
+      const tumAnlatimlar = cevaplar.filter((x) => !engelliler.has(x.kullanici_id));
+      const tumOylar = o.data;
+      const oyDagilimlari = new Map<string, { faydali: number; yetersiz: number; yanlis: number }>();
+      for (const oy of tumOylar) {
+        const sayilar = oyDagilimlari.get(oy.anlatim_id) ?? { faydali: 0, yetersiz: 0, yanlis: 0 };
+        sayilar[oy.oy_turu] += 1;
+        oyDagilimlari.set(oy.anlatim_id, sayilar);
+      }
+      const onbellekAnlatimlari = liste.flatMap((soru) => {
+        const soruAnlatimlari = tumAnlatimlar.filter((x) => x.soru_id === soru.id);
+        soruAnlatimlari.sort((x, y) => {
+          const xOy = oyDagilimlari.get(x.id) ?? { faydali: 0, yetersiz: 0, yanlis: 0 };
+          const yOy = oyDagilimlari.get(y.id) ?? { faydali: 0, yetersiz: 0, yanlis: 0 };
+          return anlatimPuani(yOy) - anlatimPuani(xOy)
+            || new Date(y.olusturma_tarihi).getTime() - new Date(x.olusturma_tarihi).getTime();
+        });
+        return soruAnlatimlari.slice(0, 1);
+      });
+      const onbellekAnlatimIdleri = new Set(onbellekAnlatimlari.map((x) => x.id));
       akisiSakla({
         benimId: oturum.session.user.id,
         sorular: liste,
-        anlatimlar: a.data.filter((x) => !engelliler.has(x.kullanici_id)),
-        oylar: o.data,
+        anlatimSayilari: Object.fromEntries(soruIdleri.map((id) => [
+          id,
+          cevapOzetleri.find((cevap) => cevap.soru_id === id)?.anlatim_sayisi ?? 0,
+        ])),
+        anlatimlar: onbellekAnlatimlari,
+        oylar: tumOylar.filter((x) => onbellekAnlatimIdleri.has(x.anlatim_id)),
         profiller: Object.fromEntries(p.data.map((x) => [x.kullanici_id, x])),
         itibarlar: Object.fromEntries(r.data.map((x) => [x.kullanici_id, x])),
         kaydedilenler: new Set(k.data.map((x) => x.soru_id)),
       });
     }
-  }, [bildir, mode]);
+  }, [bildir, mode, seciliSoruId]);
 
   async function kaydetDegistir(soruId: string) {
     if (!benimId) {
@@ -501,27 +548,132 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
   }
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const anlatimId = params.get("anlatim");
-    const soruId = params.get("soru");
+    if (routeSoruId || !routeAnlatimId) return;
+
+    let etkin = true;
+    void supabase.from("anlatimlar").select("soru_id").eq("id", routeAnlatimId).maybeSingle()
+      .then(({ data, error }) => {
+        if (!etkin) return;
+        if (error) {
+          bildir("Anlatımın bağlı olduğu soru bulunamadı.");
+          return;
+        }
+        if (data?.soru_id) setAnlatimSoruHedefi({ anlatimId: routeAnlatimId, soruId: data.soru_id });
+      });
+    return () => { etkin = false; };
+  }, [bildir, routeAnlatimId, routeSoruId]);
+
+  useEffect(() => {
+    if (!seciliSoruId || detayYuklenenRef.current.has(seciliSoruId)) return;
+    let etkin = true;
+    async function detayAnlatimlariniGetir() {
+      setDetayAnlatimlariYukleniyor(true);
+      setDetayAnlatimHatasi("");
+      const { data: cevaplar, error: cevapHatasi } = await supabase
+        .from("anlatimlar").select("*").eq("soru_id", seciliSoruId)
+        .order("olusturma_tarihi", { ascending: true }).order("id");
+      if (!etkin) return;
+      if (cevapHatasi) {
+        setDetayAnlatimHatasi("Anlatımlar yüklenemedi. Tekrar deneyebilirsin.");
+        setDetayAnlatimlariYukleniyor(false);
+        return;
+      }
+
+      const cevapListesi = (cevaplar ?? []) as Anlatim[];
+      const cevapIdleri = cevapListesi.map((cevap) => cevap.id);
+      const kullaniciIdleri = [...new Set(cevapListesi.map((cevap) => cevap.kullanici_id))];
+      const [oySonucu, profilSonucu, itibarSonucu, engelSonucu] = await Promise.all([
+        cevapIdleri.length
+          ? supabase.from("oylar").select("anlatim_id, kullanici_id, oy_turu").in("anlatim_id", cevapIdleri)
+          : Promise.resolve({ data: [], error: null }),
+        kullaniciIdleri.length
+          ? supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url, avatar_cerceve_yolu").in("kullanici_id", kullaniciIdleri)
+          : Promise.resolve({ data: [], error: null }),
+        kullaniciIdleri.length
+          ? supabase.from("profil_anlatim_itibari").select("kullanici_id, anlatim_sayisi, oy_sayisi, faydali_sayisi, yetersiz_sayisi, yanlis_sayisi, guven_yuzdesi, rozet, olumsuz_rozet").in("kullanici_id", kullaniciIdleri)
+          : Promise.resolve({ data: [], error: null }),
+        supabase.from("dm_engellemeleri").select("engellenen_id"),
+      ]);
+      if (!etkin) return;
+      const veriHatasi = oySonucu.error || profilSonucu.error || itibarSonucu.error || engelSonucu.error;
+      if (veriHatasi) {
+        setDetayAnlatimHatasi("Anlatım bilgileri yüklenemedi. Tekrar deneyebilirsin.");
+        setDetayAnlatimlariYukleniyor(false);
+        return;
+      }
+
+      const engelliler = new Set((engelSonucu.data ?? []).map((x) => x.engellenen_id));
+      const gorunenCevaplar = cevapListesi.filter((x) => !engelliler.has(x.kullanici_id));
+      const gorunenCevapIdleri = new Set(gorunenCevaplar.map((x) => x.id));
+      setAnlatimlar((onceki) => [
+        ...onceki.filter((x) => x.soru_id !== seciliSoruId),
+        ...gorunenCevaplar,
+      ]);
+      setAnlatimSayilari((onceki) => ({ ...onceki, [seciliSoruId]: gorunenCevaplar.length }));
+      setOylar((onceki) => [
+        ...onceki.filter((x) => !cevapIdleri.includes(x.anlatim_id)),
+        ...((oySonucu.data ?? []) as Oy[]).filter((x) => gorunenCevapIdleri.has(x.anlatim_id)),
+      ]);
+      setProfiller((onceki) => ({ ...onceki, ...Object.fromEntries((profilSonucu.data ?? []).map((x) => [x.kullanici_id, x])) }));
+      setItibarlar((onceki) => ({ ...onceki, ...Object.fromEntries((itibarSonucu.data ?? []).map((x) => [x.kullanici_id, x as AnlatimItibari])) }));
+      detayYuklenenRef.current.add(seciliSoruId);
+      setDetayAnlatimlariYukleniyor(false);
+    }
+
+    void detayAnlatimlariniGetir();
+    return () => { etkin = false; };
+  }, [seciliSoruId, detayYenileme]);
+
+  function soruyuAc(soruId: string) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("soru", soruId);
+    url.searchParams.delete("anlatim");
+    router.push(`${url.pathname}${url.search}`, { scroll: false });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function akisGorunumuneDon() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("soru");
+    url.searchParams.delete("anlatim");
+    router.push(`${url.pathname}${url.search}`, { scroll: false });
+  }
+
+  useEffect(() => {
+    const anlatimId = routeAnlatimId;
+    const soruId = seciliSoruId;
     const hedef = anlatimId ? `anlatim-${anlatimId}` : soruId ? `soru-${soruId}` : "";
     const yuklendi = anlatimId ? anlatimlar.some((item) => item.id === anlatimId) : soruId ? sorular.some((item) => item.id === soruId) : false;
     if (!hedef || !yuklendi || deepLinkRef.current === hedef) return;
     deepLinkRef.current = hedef;
     const zamanlayici = setTimeout(() => document.getElementById(hedef)?.scrollIntoView({ behavior: "smooth", block: "center" }), 100);
     return () => clearTimeout(zamanlayici);
-  }, [anlatimlar, sorular]);
+  }, [anlatimlar, routeAnlatimId, seciliSoruId, sorular]);
+
+  const gorunenSorular = seciliSoruId ? sorular.filter((soru) => soru.id === seciliSoruId) : sorular;
 
   
   return (
-    <main data-app-theme="light" className={`mx-auto grid min-h-dvh w-full grid-cols-1 content-start gap-5 px-4 pt-6 pb-28 text-slate-100 sm:px-6 sm:pt-8 xl:px-8 xl:pt-10 ${mode === "create" ? "max-w-3xl" : "max-w-xl"}`}>
+    <main className={`mx-auto grid min-h-dvh w-full grid-cols-1 content-start gap-5 px-4 pt-5 pb-28 text-slate-100 sm:px-6 sm:pt-7 xl:px-8 xl:pt-8 ${mode === "create" ? "max-w-3xl" : "max-w-2xl"}`}>
       {yukleniyor && acilista && mode !== "create" && <AcilisEkrani azami={2500} />}
       {anlatimKisiti && <AnlatimKisitiUyarisi {...{ anlatimKisiti, itirazTaslagi, setItirazTaslagi, itirazEt }} />}
-      {mode === "home" && <header className="col-span-full flex items-center justify-between border-b border-white/10 pb-4">
-        <div><h1 className="text-xl font-bold text-slate-100">Akış</h1><p className="mt-0.5 text-sm text-slate-400">Topluluğun paylaştığı sorular</p></div>
-        <Link href="/soru-ekle" aria-label="Soru paylaş" className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-blue-600 text-2xl font-medium text-on-accent transition hover:bg-blue-500">+</Link>
+      {seciliSoruId && mode !== "create" && <header className="col-span-full flex items-center gap-3">
+        <button type="button" onClick={akisGorunumuneDon} aria-label="Akışa dön" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 text-slate-200 transition hover:bg-white/5">
+          <span aria-hidden="true" className="text-xl">←</span>
+        </button>
+        <div><h1 className="text-lg font-bold text-slate-100">Soru ve anlatımlar</h1><p className="text-xs text-slate-400">Yalnızca bu sorunun yanıtları</p></div>
       </header>}
-      {mode === "home" && <Hikayeler />}
+      {mode === "home" && !seciliSoruId && <header className="col-span-full flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-cyan-600">Birlikte öğren</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-100 sm:text-3xl">Topluluk akışı</h1>
+          <p className="mt-1 text-sm text-slate-500">Takıldığın yeri sor, bildiğini paylaş.</p>
+        </div>
+        <Link href="/soru-ekle" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-cyan-600 px-4 text-sm font-semibold text-on-accent shadow-sm transition hover:bg-cyan-700">
+          <FiPlus aria-hidden="true" className="h-4 w-4" /><span className="hidden sm:inline">Soru sor</span><span className="sm:hidden">Sor</span>
+        </Link>
+      </header>}
+      {mode === "home" && !seciliSoruId && <Hikayeler />}
    
     {profilEksik && (
   <div className="col-span-full flex items-center justify-between gap-3 rounded-2xl border border-amber-300/20 bg-amber-300/10 p-4 text-sm text-amber-100">
@@ -546,7 +698,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
           {mesaj}
         </div>
       )}
-      {mode === "discover" && <SoruFiltreleri
+      {mode === "discover" && !seciliSoruId && <SoruFiltreleri
         arama={arama}
         setArama={setArama}
         filtrelerAcik={filtrelerAcik}
@@ -568,7 +720,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
        {yukleniyor && (
          <p role="status" className="py-12 text-center text-sm text-slate-400">Sorular yükleniyor…</p>
        )}
-       {!yukleniyor && sorular.length === 0 && (
+       {!yukleniyor && !seciliSoruId && sorular.length === 0 && (
          <div className="rounded-2xl border border-dashed border-white/15 bg-slate-900/50 px-6 py-12 text-center">
            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-300/10 text-2xl text-cyan-200">?</span>
            <h2 className="mt-4 text-lg font-semibold text-white">Henüz soru yok</h2>
@@ -576,21 +728,31 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
            <Link href="/soru-ekle" className="mt-5 inline-flex rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200">Soru sor</Link>
          </div>
        )}
-       {sorular.map((s) => {
+       {!yukleniyor && seciliSoruId && gorunenSorular.length === 0 && (
+         <div role="status" className="rounded-2xl border border-white/10 bg-slate-900 px-6 py-10 text-center">
+           <p className="font-semibold text-slate-100">Bu soru bulunamadı.</p>
+           <button type="button" onClick={akisGorunumuneDon} className="question-card__secondary mt-3 min-h-10 rounded-full px-4 text-sm font-semibold">Akışa dön</button>
+         </div>
+       )}
+       {gorunenSorular.map((s) => {
           const buSorununAnlatimlari = anlatimlar
             .filter((a) => a.soru_id === s.id)
             .sort((x, y) => {
               const xOy = anlatimOyDagilimi.get(x.id) ?? { faydali: 0, yetersiz: 0, yanlis: 0 };
               const yOy = anlatimOyDagilimi.get(y.id) ?? { faydali: 0, yetersiz: 0, yanlis: 0 };
-              return yOy.faydali - xOy.faydali
-                || xOy.yanlis - yOy.yanlis
-                || xOy.yetersiz - yOy.yetersiz
+              return anlatimPuani(yOy) - anlatimPuani(xOy)
                 || new Date(y.olusturma_tarihi).getTime() - new Date(x.olusturma_tarihi).getTime();
             });
 
           return (
             <SoruKarti
               key={s.id}
+              detayda={seciliSoruId === s.id}
+              soruyuAc={() => soruyuAc(s.id)}
+              detayYukleniyor={detayAnlatimlariYukleniyor && seciliSoruId === s.id}
+              detayHatasi={seciliSoruId === s.id ? detayAnlatimHatasi : ""}
+              detayTekrarDene={() => { detayYuklenenRef.current.delete(s.id); setDetayYenileme((sayi) => sayi + 1); }}
+              anlatimSayisi={anlatimSayilari[s.id] ?? null}
               profil={profiller[s.kullanici_id]}
               kayitli={kaydedilenler.has(s.id)}
               paylas={() => setPaylasilan(s)}
@@ -608,7 +770,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
             />
           );
         })}
-       {dahaVar && (
+       {dahaVar && !seciliSoruId && (
          <button
            type="button"
            onClick={() => setSayfa({ anahtar: filtreAnahtari, adet: adet + SAYFA_BOYUTU })}
