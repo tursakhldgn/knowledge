@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useYetkiler } from "@/lib/abonelik";
 import { supabase } from "@/lib/supabase";
+import { tumSatirlar } from "@/lib/tum-satirlar";
+import { parcala } from "@/lib/parcala";
 
 type Konu = { ad: string; soru: number; anlatim: number; faydali: number };
 type Analiz = { soru: number; anlatim: number; faydali: number; konular: Konu[]; haftalar: number[] };
@@ -16,17 +18,38 @@ async function analizEt(): Promise<Analiz> {
   const uid = oturum.session?.user.id;
   if (!uid) throw new Error("giris");
   const [s, a] = await Promise.all([
-    supabase.from("sorular").select("ders, konu, olusturma_tarihi").eq("kullanici_id", uid).order("olusturma_tarihi", { ascending: false }).limit(1000),
-    supabase.from("anlatimlar").select("id, olusturma_tarihi, sorular(ders, konu)").eq("kullanici_id", uid).order("olusturma_tarihi", { ascending: false }).limit(200),
+    tumSatirlar((bas, son) => supabase.from("sorular")
+      .select("id, ders, konu, olusturma_tarihi")
+      .eq("kullanici_id", uid)
+      .order("olusturma_tarihi", { ascending: false }).order("id", { ascending: false })
+      .range(bas, son)),
+    tumSatirlar((bas, son) => supabase.from("anlatimlar")
+      .select("id, olusturma_tarihi, sorular(ders, konu)")
+      .eq("kullanici_id", uid)
+      .order("olusturma_tarihi", { ascending: false }).order("id", { ascending: false })
+      .range(bas, son)),
   ]);
   if (s.error || a.error) throw new Error("okuma");
+  const sorular = s.data ?? [];
   const anlatimlar = a.data as unknown as { id: string; olusturma_tarihi: string; sorular: { ders: string; konu: string } | null }[];
   const o = anlatimlar.length
-    ? await supabase.from("oylar").select("anlatim_id").eq("oy_turu", "faydali").in("anlatim_id", anlatimlar.map((x) => x.id)).limit(1000)
+    ? await parcala(anlatimlar.map((x) => x.id), (idler) =>
+      tumSatirlar((bas, son) => supabase.from("oylar")
+        .select("anlatim_id")
+        .eq("oy_turu", "faydali")
+        .in("anlatim_id", idler)
+        .order("anlatim_id")
+        .order("kullanici_id")
+        .range(bas, son)))
     : { data: [], error: null };
   if (o.error) throw new Error("okuma");
+  const faydaliOylar = o.data ?? [];
 
   const konular = new Map<string, Konu>();
+  const faydaliOySayilari = new Map<string, number>();
+  for (const oy of faydaliOylar) {
+    faydaliOySayilari.set(oy.anlatim_id, (faydaliOySayilari.get(oy.anlatim_id) ?? 0) + 1);
+  }
   const konu = (ders: string, ad: string) => {
     const anahtar = `${ders} · ${ad}`;
     if (!konular.has(anahtar)) konular.set(anahtar, { ad: anahtar, soru: 0, anlatim: 0, faydali: 0 });
@@ -37,16 +60,16 @@ async function analizEt(): Promise<Analiz> {
     const kac = Math.floor((Date.now() - new Date(tarih).getTime()) / HAFTA);
     if (kac >= 0 && kac < 8) haftalar[7 - kac]++;
   };
-  for (const x of s.data) { konu(x.ders, x.konu).soru++; haftayaEkle(x.olusturma_tarihi); }
+  for (const x of sorular) { konu(x.ders, x.konu).soru++; haftayaEkle(x.olusturma_tarihi); }
   for (const x of anlatimlar) {
     haftayaEkle(x.olusturma_tarihi);
     if (!x.sorular) continue;
     const k = konu(x.sorular.ders, x.sorular.konu);
     k.anlatim++;
-    k.faydali += o.data.filter((y) => y.anlatim_id === x.id).length;
+    k.faydali += faydaliOySayilari.get(x.id) ?? 0;
   }
   return {
-    soru: s.data.length, anlatim: anlatimlar.length, faydali: o.data.length, haftalar,
+    soru: sorular.length, anlatim: anlatimlar.length, faydali: faydaliOylar.length, haftalar,
     konular: [...konular.values()].sort((x, y) => y.soru + y.anlatim - (x.soru + x.anlatim)).slice(0, 15),
   };
 }

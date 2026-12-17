@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import {
@@ -15,6 +15,8 @@ import SohbetListesi from "@/components/mesajlar/SohbetListesi";
 import SohbetPenceresi from "@/components/mesajlar/SohbetPenceresi";
 import SikayetPenceresi from "@/components/mesajlar/SikayetPenceresi";
 import type { EngelDurumu, Kisi, Mesaj } from "@/components/mesajlar/tipler";
+
+const MESAJ_SAYFA_BOYUTU = 20;
 
 async function mesajlariCoz(mesajlar: Mesaj[], benimId: string, karsiId: string, kimlik: DmIdentity | null, karsiAnahtar: string) {
   return Promise.all(mesajlar.map(async (mesaj) => {
@@ -35,6 +37,8 @@ export default function Mesajlar() {
   const [kisiler, setKisiler] = useState<Kisi[]>([]);
   const [tumMesajlar, setTumMesajlar] = useState<Mesaj[]>([]);
   const [aktifMesajlar, setAktifMesajlar] = useState<Mesaj[]>([]);
+  const [eskiMesajlarVar, setEskiMesajlarVar] = useState(false);
+  const [eskiMesajlarYukleniyor, setEskiMesajlarYukleniyor] = useState(false);
   const [secilenId, setSecilenId] = useState("");
   const [arama, setArama] = useState("");
   const [taslak, setTaslak] = useState("");
@@ -59,6 +63,12 @@ export default function Mesajlar() {
   const [karsiParmakIzi, setKarsiParmakIzi] = useState("");
   const [hata, setHata] = useState("");
   const mesajSonu = useRef<HTMLDivElement>(null);
+  const mesajKutusu = useRef<HTMLDivElement>(null);
+  const aktifMesajlarRef = useRef<Mesaj[]>([]);
+  const eskiMesajlarVarRef = useRef(false);
+  const eskiMesajlarYukleniyorRef = useRef(false);
+  const mesajKaydirmaRef = useRef<{ height: number; top: number } | null>(null);
+  const altaKaydirRef = useRef(false);
   const aktifSohbetRef = useRef("");
   const urlSohbetiAcildi = useRef(false);
   const dmKimligiRef = useRef<DmIdentity | null>(null);
@@ -250,6 +260,107 @@ export default function Mesajlar() {
     }
   }, []);
 
+  const sohbetMesajlariniGetir = useCallback(async (uid: string, digerId: string, eski = false, engeliKontrolEt = true) => {
+    if (eski && (!eskiMesajlarVarRef.current || eskiMesajlarYukleniyorRef.current)) return;
+    if (eski) {
+      eskiMesajlarYukleniyorRef.current = true;
+      setEskiMesajlarYukleniyor(true);
+    }
+
+    if (engeliKontrolEt) {
+      const { data: engel, error: engelHatasi } = await supabase.rpc("dm_engel_durumu", { p_kullanici_id: digerId });
+      if (aktifSohbetRef.current !== digerId) return;
+      if (!engelHatasi) {
+        setEngelSistemiHazir(true);
+        setEngelDurumu(engel as EngelDurumu);
+        if (engel !== "yok") {
+          setAktifMesajlar([]);
+          aktifMesajlarRef.current = [];
+          eskiMesajlarVarRef.current = false;
+          setEskiMesajlarVar(false);
+          if (eski) {
+            eskiMesajlarYukleniyorRef.current = false;
+            setEskiMesajlarYukleniyor(false);
+          }
+          return;
+        }
+      } else {
+        setEngelSistemiHazir(false);
+      }
+    }
+
+    const yukluMesajlar = aktifMesajlarRef.current;
+    const ilkYuklenis = !eski && yukluMesajlar.length === 0;
+    let sorgu = supabase
+      .from("mesajlar")
+      .select("id, gonderen_id, alici_id, icerik, olusturma_tarihi, okundu_at")
+      .order("olusturma_tarihi", { ascending: false })
+      .order("id", { ascending: false });
+
+    if (eski) {
+      const enEski = yukluMesajlar[0];
+      if (!enEski) {
+        eskiMesajlarVarRef.current = false;
+        setEskiMesajlarVar(false);
+        eskiMesajlarYukleniyorRef.current = false;
+        setEskiMesajlarYukleniyor(false);
+        return;
+      }
+      const { olusturma_tarihi: tarih, id } = enEski;
+      sorgu = sorgu.or([
+        `and(gonderen_id.eq.${uid},alici_id.eq.${digerId},olusturma_tarihi.lt.${tarih})`,
+        `and(gonderen_id.eq.${digerId},alici_id.eq.${uid},olusturma_tarihi.lt.${tarih})`,
+        `and(gonderen_id.eq.${uid},alici_id.eq.${digerId},olusturma_tarihi.eq.${tarih},id.lt.${id})`,
+        `and(gonderen_id.eq.${digerId},alici_id.eq.${uid},olusturma_tarihi.eq.${tarih},id.lt.${id})`,
+      ].join(","));
+    } else {
+      sorgu = sorgu.or(`and(gonderen_id.eq.${uid},alici_id.eq.${digerId}),and(gonderen_id.eq.${digerId},alici_id.eq.${uid})`);
+    }
+
+    const { data, error: mesajHatasi } = await sorgu.limit(MESAJ_SAYFA_BOYUTU + 1);
+    if (aktifSohbetRef.current !== digerId) return;
+    if (mesajHatasi) {
+      setHata(eski ? "Eski mesajlar yüklenemedi. Yeniden dene." : "Bu sohbet yüklenemedi. Tekrar dene.");
+      if (eski) {
+        eskiMesajlarYukleniyorRef.current = false;
+        setEskiMesajlarYukleniyor(false);
+      }
+      return;
+    }
+
+    const sayfa = data ?? [];
+    const varMi = sayfa.length > MESAJ_SAYFA_BOYUTU;
+    const gorunen = sayfa.slice(0, MESAJ_SAYFA_BOYUTU).reverse();
+    const cozulen = await mesajlariCoz(gorunen, uid, digerId, dmKimligiRef.current, karsiAnahtarRef.current);
+    if (aktifSohbetRef.current !== digerId) return;
+    eskiMesajlarVarRef.current = varMi;
+    setEskiMesajlarVar(varMi);
+
+    if (eski) {
+      const kutu = mesajKutusu.current;
+      if (kutu) mesajKaydirmaRef.current = { height: kutu.scrollHeight, top: kutu.scrollTop };
+      const guncelMesajlar = aktifMesajlarRef.current;
+      const guncelIdler = new Set(guncelMesajlar.map((mesaj) => mesaj.id));
+      const birlesik = [...cozulen.filter((mesaj) => !guncelIdler.has(mesaj.id)), ...guncelMesajlar];
+      aktifMesajlarRef.current = birlesik;
+      setAktifMesajlar(birlesik);
+      eskiMesajlarYukleniyorRef.current = false;
+      setEskiMesajlarYukleniyor(false);
+    } else if (ilkYuklenis) {
+      aktifMesajlarRef.current = cozulen;
+      altaKaydirRef.current = true;
+      setAktifMesajlar(cozulen);
+    } else {
+      const birlesik = new Map(yukluMesajlar.map((mesaj) => [mesaj.id, mesaj]));
+      cozulen.forEach((mesaj) => birlesik.set(mesaj.id, mesaj));
+      const guncelMesajlar = [...birlesik.values()].sort((a, b) =>
+        Date.parse(a.olusturma_tarihi) - Date.parse(b.olusturma_tarihi) || a.id.localeCompare(b.id));
+      aktifMesajlarRef.current = guncelMesajlar;
+      setAktifMesajlar(guncelMesajlar);
+    }
+    void okunmayanlariIsaretle(digerId, uid);
+  }, [okunmayanlariIsaretle]);
+
 
   useEffect(() => {
     let aktif = true;
@@ -290,36 +401,6 @@ export default function Mesajlar() {
       setYukleniyor(false);
     }
 
-    async function sohbetMesajlariniGetir(uid: string, digerId: string) {
-      const { data: engel, error: engelHatasi } = await supabase.rpc("dm_engel_durumu", {
-        p_kullanici_id: digerId,
-      });
-      if (!aktif || aktifSohbetRef.current !== digerId) return;
-      if (!engelHatasi) {
-        setEngelSistemiHazir(true);
-        setEngelDurumu(engel as EngelDurumu);
-        if (engel !== "yok") {
-          setAktifMesajlar([]);
-          return;
-        }
-      } else {
-        setEngelSistemiHazir(false);
-      }
-      const { data, error: mesajHatasi } = await supabase
-        .from("mesajlar")
-        .select("id, gonderen_id, alici_id, icerik, olusturma_tarihi, okundu_at")
-        .or(`and(gonderen_id.eq.${uid},alici_id.eq.${digerId}),and(gonderen_id.eq.${digerId},alici_id.eq.${uid})`)
-        .order("olusturma_tarihi", { ascending: false })
-        .limit(200);
-      if (!aktif || aktifSohbetRef.current !== digerId) return;
-      if (mesajHatasi) {
-        setHata("Bu sohbet yüklenemedi. Tekrar dene.");
-        return;
-      }
-      setAktifMesajlar(await mesajlariCoz((data ?? []).reverse(), uid, digerId, dmKimligiRef.current, karsiAnahtarRef.current));
-      void okunmayanlariIsaretle(digerId, uid);
-    }
-
     async function basla() {
       const { data } = await supabase.auth.getUser();
       if (!aktif) return;
@@ -350,11 +431,32 @@ export default function Mesajlar() {
       if (yenileme) clearTimeout(yenileme);
       if (kanal) void supabase.removeChannel(kanal);
     };
-  }, [router, okunmayanlariIsaretle, sifrelemeAnahtarlariniYukle]);
+  }, [router, sifrelemeAnahtarlariniYukle, sohbetMesajlariniGetir]);
 
-  useEffect(() => {
-    mesajSonu.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  useLayoutEffect(() => {
+    const kutu = mesajKutusu.current;
+    const onceki = mesajKaydirmaRef.current;
+    if (kutu && onceki) {
+      kutu.scrollTop = onceki.top + (kutu.scrollHeight - onceki.height);
+      mesajKaydirmaRef.current = null;
+      return;
+    }
+    if (altaKaydirRef.current) {
+      mesajSonu.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      altaKaydirRef.current = false;
+    }
   }, [aktifMesajlar]);
+
+  function mesajKutusuKaydi() {
+    const kutu = mesajKutusu.current;
+    if (!kutu) return;
+    altaKaydirRef.current = kutu.scrollHeight - kutu.scrollTop - kutu.clientHeight < 120;
+    if (kutu.scrollTop <= 80 && eskiMesajlarVarRef.current && !eskiMesajlarYukleniyorRef.current && secilenId) {
+      eskiMesajlarYukleniyorRef.current = true;
+      setEskiMesajlarYukleniyor(true);
+      void sohbetMesajlariniGetir(benimId, secilenId, true);
+    }
+  }
 
   const sohbetAc = useCallback(async (kisi: Kisi) => {
     setSecilenId(kisi.kullanici_id);
@@ -367,6 +469,13 @@ export default function Mesajlar() {
     setKarsiParmakIzi("");
     setSikayetBilgisi("");
     setAktifMesajlar([]);
+    mesajKaydirmaRef.current = null;
+    altaKaydirRef.current = true;
+    aktifMesajlarRef.current = [];
+    eskiMesajlarVarRef.current = false;
+    setEskiMesajlarVar(false);
+    eskiMesajlarYukleniyorRef.current = false;
+    setEskiMesajlarYukleniyor(false);
     setEngelDurumu("yok");
     setKarsiAnahtar("");
     karsiAnahtarRef.current = "";
@@ -398,19 +507,8 @@ export default function Mesajlar() {
       setKarsiAnahtar(publicKey);
       karsiAnahtarRef.current = publicKey;
     }
-    const { data, error: mesajHatasi } = await supabase
-      .from("mesajlar")
-      .select("id, gonderen_id, alici_id, icerik, olusturma_tarihi, okundu_at")
-      .or(`and(gonderen_id.eq.${benimId},alici_id.eq.${kisi.kullanici_id}),and(gonderen_id.eq.${kisi.kullanici_id},alici_id.eq.${benimId})`)
-      .order("olusturma_tarihi", { ascending: false })
-      .limit(200);
-    if (aktifSohbetRef.current !== kisi.kullanici_id) return;
-    if (mesajHatasi) setHata("Sohbet açılamadı. Biraz sonra tekrar dene.");
-    else {
-      setAktifMesajlar(await mesajlariCoz((data ?? []).reverse(), benimId, kisi.kullanici_id, dmKimligiRef.current, karsiAnahtarRef.current));
-      void okunmayanlariIsaretle(kisi.kullanici_id, benimId);
-    }
-  }, [benimId, okunmayanlariIsaretle]);
+    await sohbetMesajlariniGetir(benimId, kisi.kullanici_id, false, false);
+  }, [benimId, sohbetMesajlariniGetir]);
 
   useEffect(() => {
     if (!benimId || !kisiler.length || urlSohbetiAcildi.current) return;
@@ -467,7 +565,12 @@ export default function Mesajlar() {
       if (!engelHatasi) {
         setEngelSistemiHazir(true);
         setEngelDurumu(guncelEngel as EngelDurumu);
-        if (guncelEngel !== "yok") setAktifMesajlar([]);
+        if (guncelEngel !== "yok") {
+          setAktifMesajlar([]);
+          aktifMesajlarRef.current = [];
+          eskiMesajlarVarRef.current = false;
+          setEskiMesajlarVar(false);
+        }
       }
       setHata("Mesaj gönderilemedi. Kullanıcı seni engellemiş olabilir; sohbeti yeniden açıp kontrol et.");
       return;
@@ -475,15 +578,8 @@ export default function Mesajlar() {
     // The user may have opened another chat while this one was sending.
     if (aktifSohbetRef.current === secilenKisi.kullanici_id) setTaslak("");
     // Realtime is enabled through the migration; refresh immediately for the sender too.
-    const { data } = await supabase
-      .from("mesajlar")
-      .select("id, gonderen_id, alici_id, icerik, olusturma_tarihi, okundu_at")
-      .or(`and(gonderen_id.eq.${benimId},alici_id.eq.${secilenKisi.kullanici_id}),and(gonderen_id.eq.${secilenKisi.kullanici_id},alici_id.eq.${benimId})`)
-      .order("olusturma_tarihi", { ascending: false })
-      .limit(200);
-    if (data && aktifSohbetRef.current === secilenKisi.kullanici_id) {
-      const cozulen = await mesajlariCoz(data.reverse(), benimId, secilenKisi.kullanici_id, dmKimligiRef.current, karsiAnahtarRef.current);
-      if (aktifSohbetRef.current === secilenKisi.kullanici_id) setAktifMesajlar(cozulen);
+    if (aktifSohbetRef.current === secilenKisi.kullanici_id) {
+      await sohbetMesajlariniGetir(benimId, secilenKisi.kullanici_id, false, false);
     }
     setTumMesajlar((eski) => [
       {
@@ -526,6 +622,10 @@ export default function Mesajlar() {
     }
     setEngelDurumu("ben_engelledim");
     setAktifMesajlar([]);
+    aktifMesajlarRef.current = [];
+    mesajKaydirmaRef.current = null;
+    eskiMesajlarVarRef.current = false;
+    setEskiMesajlarVar(false);
     setTaslak("");
     setTumMesajlar((eski) => eski.filter((mesaj) =>
       !(
@@ -577,7 +677,8 @@ export default function Mesajlar() {
             <SohbetPenceresi
               listeyeDon={() => { setSecilenId(""); aktifSohbetRef.current = ""; }}
               sikayetAc={(mesajId) => { setSikayetMesajiId(mesajId); setSikayetNedeni("spam"); setSikayetAciklama(""); setSikayetBilgisi(""); }}
-              {...{ secilenKisi, karsiYaziyorGoster, cevrimiciKullanicilar, sifrelemeDurumu, karsiAnahtar, karsiParmakIzi, titretmeIzni, titretmeGonder, titretmeGonderiliyor, titretmeSonuc, engelDurumu, engelSistemiHazir, kullaniciyiEngelleVeyaAc, engelGuncelleniyor, sifrelemeHatasi, aktifMesajlar, benimId, mesajSonu, mesajGonder, hata, taslak, taslakDegisti, gonderiliyor }}
+              mesajKutusuKaydi={mesajKutusuKaydi}
+              {...{ secilenKisi, karsiYaziyorGoster, cevrimiciKullanicilar, sifrelemeDurumu, karsiAnahtar, karsiParmakIzi, titretmeIzni, titretmeGonder, titretmeGonderiliyor, titretmeSonuc, engelDurumu, engelSistemiHazir, kullaniciyiEngelleVeyaAc, engelGuncelleniyor, sifrelemeHatasi, aktifMesajlar, benimId, mesajSonu, mesajKutusu, eskiMesajlarVar, eskiMesajlarYukleniyor, mesajGonder, hata, taslak, taslakDegisti, gonderiliyor }}
             />
           ) : (
             <div className="m-auto max-w-sm px-6 py-16 text-center">

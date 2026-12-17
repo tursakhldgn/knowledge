@@ -2,7 +2,7 @@ import type { FormEvent, RefObject } from "react";
 import Avatar from "./Avatar";
 import { zamanYaz, type EngelDurumu, type Kisi, type Mesaj } from "./tipler";
 
-export default function SohbetPenceresi({ secilenKisi, listeyeDon, sikayetAc, karsiYaziyorGoster, cevrimiciKullanicilar, sifrelemeDurumu, karsiAnahtar, karsiParmakIzi, titretmeIzni, titretmeGonder, titretmeGonderiliyor, titretmeSonuc, engelDurumu, engelSistemiHazir, kullaniciyiEngelleVeyaAc, engelGuncelleniyor, sifrelemeHatasi, aktifMesajlar, benimId, mesajSonu, mesajGonder, hata, taslak, taslakDegisti, gonderiliyor }: {
+export default function SohbetPenceresi({ secilenKisi, listeyeDon, sikayetAc, karsiYaziyorGoster, cevrimiciKullanicilar, sifrelemeDurumu, karsiAnahtar, karsiParmakIzi, titretmeIzni, titretmeGonder, titretmeGonderiliyor, titretmeSonuc, engelDurumu, engelSistemiHazir, kullaniciyiEngelleVeyaAc, engelGuncelleniyor, sifrelemeHatasi, aktifMesajlar, benimId, mesajSonu, mesajKutusu, eskiMesajlarVar, eskiMesajlarYukleniyor, mesajKutusuKaydi, mesajGonder, hata, taslak, taslakDegisti, gonderiliyor }: {
   secilenKisi: Kisi;
   listeyeDon: () => void;
   sikayetAc: (mesajId: string) => void;
@@ -23,6 +23,10 @@ export default function SohbetPenceresi({ secilenKisi, listeyeDon, sikayetAc, ka
   aktifMesajlar: Mesaj[];
   benimId: string;
   mesajSonu: RefObject<HTMLDivElement | null>;
+  mesajKutusu: RefObject<HTMLDivElement | null>;
+  eskiMesajlarVar: boolean;
+  eskiMesajlarYukleniyor: boolean;
+  mesajKutusuKaydi: () => void;
   mesajGonder: (e: FormEvent<HTMLFormElement>) => unknown;
   hata: string;
   taslak: string;
@@ -47,7 +51,8 @@ export default function SohbetPenceresi({ secilenKisi, listeyeDon, sikayetAc, ka
               </header>
               {titretmeSonuc && <p role="status" className="border-b border-white/10 px-4 py-2 text-xs text-cyan-300">{titretmeSonuc}</p>}
 
-              <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4 sm:p-6">
+              <div ref={mesajKutusu} onScroll={mesajKutusuKaydi} className="flex flex-1 flex-col gap-3 overflow-y-auto p-4 sm:p-6">
+                {eskiMesajlarVar && <p role="status" className="py-2 text-center text-xs text-slate-500">{eskiMesajlarYukleniyor ? "Eski mesajlar yükleniyor…" : "Yukarı kaydırarak eski mesajları yükle"}</p>}
                 {sifrelemeHatasi && <p role="alert" className="rounded-xl border border-rose-300/20 bg-rose-300/5 p-3 text-xs leading-5 text-rose-200">{sifrelemeHatasi}</p>}
                 {!engelSistemiHazir && <p role="status" className="rounded-xl border border-amber-200/20 bg-amber-200/5 p-3 text-xs leading-5 text-amber-100">Engelleme ve şikâyet özelliklerini açmak için yeni Supabase SQL ayarını çalıştır.</p>}
                 {engelDurumu === "ben_engelledim" && <p role="status" className="m-auto max-w-sm py-12 text-center text-sm leading-6 text-slate-400">Bu kullanıcıyı engelledin. Engeli kaldırana kadar mesajlar gizlenir ve yeni mesaj gönderilemez.</p>}

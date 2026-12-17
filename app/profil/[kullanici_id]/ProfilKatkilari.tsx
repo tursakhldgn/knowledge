@@ -5,7 +5,7 @@ import Link from "next/link";
 import ProfilGorseli from "@/components/ProfilGorseli";
 import { soruArkaPlanStili } from "@/lib/soru-sablonlari";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { supabase } from "@/lib/supabase";
 import RozetGorseli from "@/components/RozetGorseli";
@@ -29,6 +29,7 @@ const ROZET_BILGI = [
 ];
 const ROZETLER = ROZET_BILGI.map((r) => r.ad);
 type Sekme = "anlatimlar" | "sorular" | "rozetler";
+const PROFIL_SAYFA_BOYUTU = 20;
 
 export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }) {
   const router = useRouter();
@@ -38,6 +39,17 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
   const [anlatimlar, setAnlatimlar] = useState<Anlatim[]>([]);
   const [soruToplami, setSoruToplami] = useState(0);
   const [anlatimToplami, setAnlatimToplami] = useState(0);
+  const [soruDahaVar, setSoruDahaVar] = useState(false);
+  const [anlatimDahaVar, setAnlatimDahaVar] = useState(false);
+  const [sayfaYukleniyor, setSayfaYukleniyor] = useState(false);
+  const [sayfaHatasi, setSayfaHatasi] = useState("");
+  const soruSonuRef = useRef<HTMLDivElement | null>(null);
+  const anlatimSonuRef = useRef<HTMLDivElement | null>(null);
+  const sayfaIstegiRef = useRef(false);
+  const profilIdRef = useRef(kullaniciId);
+  useEffect(() => {
+    profilIdRef.current = kullaniciId;
+  }, [kullaniciId]);
   const [takipciSayisi, setTakipciSayisi] = useState(0);
   const [takipEdilenSayisi, setTakipEdilenSayisi] = useState(0);
   const [itibar, setItibar] = useState<AnlatimItibari | null>(null);
@@ -53,6 +65,12 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
   useEffect(() => {
     let aktif = true;
     async function getir() {
+      setYukleniyor(true);
+      setHata("");
+      setSorular([]);
+      setAnlatimlar([]);
+      setSoruDahaVar(false);
+      setAnlatimDahaVar(false);
       const { data: oturum } = await supabase.auth.getUser();
       if (!oturum.user) { router.replace("/giris"); return; }
       const uid = oturum.user.id;
@@ -61,8 +79,8 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
       if (aktif) setEngelli(!!engel.data);
       const [profilSonucu, soruSonucu, anlatimSonucu, takipciler, takipEdilenler, benimTakibim] = await Promise.all([
         supabase.from("profil_kartlari").select("kullanici_id, takma_ad, avatar_url, avatar_cerceve_yolu, biyografi, ad").eq("kullanici_id", kullaniciId).maybeSingle(),
-        supabase.from("sorular").select("id, ders, konu, baslik, aciklama, soru_sablonu, olusturma_tarihi", { count: "exact" }).eq("kullanici_id", kullaniciId).order("olusturma_tarihi", { ascending: false }).limit(100),
-        supabase.from("anlatimlar").select("id, soru_id, icerik, olusturma_tarihi", { count: "exact" }).eq("kullanici_id", kullaniciId).order("olusturma_tarihi", { ascending: false }).limit(100),
+        supabase.from("sorular").select("id, ders, konu, baslik, aciklama, soru_sablonu, olusturma_tarihi", { count: "exact" }).eq("kullanici_id", kullaniciId).order("olusturma_tarihi", { ascending: false }).order("id", { ascending: false }).range(0, PROFIL_SAYFA_BOYUTU - 1),
+        supabase.from("anlatimlar").select("id, soru_id, icerik, olusturma_tarihi", { count: "exact" }).eq("kullanici_id", kullaniciId).order("olusturma_tarihi", { ascending: false }).order("id", { ascending: false }).range(0, PROFIL_SAYFA_BOYUTU - 1),
         supabase.from("profil_takipleri").select("takip_eden_id", { count: "exact", head: true }).eq("takip_edilen_id", kullaniciId),
         supabase.from("profil_takipleri").select("takip_edilen_id", { count: "exact", head: true }).eq("takip_eden_id", kullaniciId),
         supabase.from("profil_takipleri").select("takip_eden_id").eq("takip_eden_id", uid).eq("takip_edilen_id", kullaniciId).maybeSingle(),
@@ -75,10 +93,14 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
       if (profilSonucu.error || soruSonucu.error || anlatimSonucu.error) { setHata("Profil yüklenemedi. Biraz sonra tekrar dene."); setYukleniyor(false); return; }
       if (!profilSonucu.data) { setHata("Bu kullanıcı profili bulunamadı."); setYukleniyor(false); return; }
       setProfil(profilSonucu.data as Profil);
-      setSorular((soruSonucu.data ?? []) as Soru[]);
-      setAnlatimlar((anlatimSonucu.data ?? []) as Anlatim[]);
+      const profilSorulari = (soruSonucu.data ?? []) as Soru[];
+      const profilAnlatimlari = (anlatimSonucu.data ?? []) as Anlatim[];
+      setSorular(profilSorulari);
+      setAnlatimlar(profilAnlatimlari);
       setSoruToplami(soruSonucu.count ?? 0);
       setAnlatimToplami(anlatimSonucu.count ?? 0);
+      setSoruDahaVar((soruSonucu.count ?? 0) > profilSorulari.length);
+      setAnlatimDahaVar((anlatimSonucu.count ?? 0) > profilAnlatimlari.length);
       setTakipciSayisi(takipciler.count ?? 0);
       setTakipEdilenSayisi(takipEdilenler.count ?? 0);
       setTakipEdiyor(!!benimTakibim.data);
@@ -88,6 +110,54 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
     void getir();
     return () => { aktif = false; };
   }, [kullaniciId, router]);
+
+  const profilSayfasiGetir = useCallback(async (sekme: "sorular" | "anlatimlar") => {
+    if (sayfaIstegiRef.current) return;
+    sayfaIstegiRef.current = true;
+    setSayfaYukleniyor(true);
+    setSayfaHatasi("");
+    const mevcutUzunluk = sekme === "sorular" ? sorular.length : anlatimlar.length;
+    const sonuc = sekme === "sorular"
+      ? await supabase.from("sorular")
+        .select("id, ders, konu, baslik, aciklama, soru_sablonu, olusturma_tarihi")
+        .eq("kullanici_id", kullaniciId)
+        .order("olusturma_tarihi", { ascending: false }).order("id", { ascending: false })
+        .range(mevcutUzunluk, mevcutUzunluk + PROFIL_SAYFA_BOYUTU - 1)
+      : await supabase.from("anlatimlar")
+        .select("id, soru_id, icerik, olusturma_tarihi")
+        .eq("kullanici_id", kullaniciId)
+        .order("olusturma_tarihi", { ascending: false }).order("id", { ascending: false })
+        .range(mevcutUzunluk, mevcutUzunluk + PROFIL_SAYFA_BOYUTU - 1);
+    if (profilIdRef.current !== kullaniciId) {
+      sayfaIstegiRef.current = false;
+      setSayfaYukleniyor(false);
+      return;
+    }
+    if (sonuc.error) {
+      setSayfaHatasi("Devamı yüklenemedi. Yeniden deneyebilirsin.");
+    } else if (sekme === "sorular") {
+      const yeniSorular = (sonuc.data ?? []) as Soru[];
+      setSorular((oncekiler) => [...oncekiler, ...yeniSorular]);
+      setSoruDahaVar(yeniSorular.length === PROFIL_SAYFA_BOYUTU && mevcutUzunluk + yeniSorular.length < soruToplami);
+    } else {
+      const yeniAnlatimlar = (sonuc.data ?? []) as Anlatim[];
+      setAnlatimlar((oncekiler) => [...oncekiler, ...yeniAnlatimlar]);
+      setAnlatimDahaVar(yeniAnlatimlar.length === PROFIL_SAYFA_BOYUTU && mevcutUzunluk + yeniAnlatimlar.length < anlatimToplami);
+    }
+    sayfaIstegiRef.current = false;
+    setSayfaYukleniyor(false);
+  }, [anlatimlar.length, anlatimToplami, kullaniciId, sorular.length, soruToplami]);
+
+  const aktifListeDahaVar = aktifSekme === "sorular" ? soruDahaVar : aktifSekme === "anlatimlar" && anlatimDahaVar;
+  useEffect(() => {
+    const hedef = aktifSekme === "sorular" ? soruSonuRef.current : aktifSekme === "anlatimlar" ? anlatimSonuRef.current : null;
+    if (!hedef || aktifSekme === "rozetler" || yukleniyor || sayfaYukleniyor || sayfaHatasi || !aktifListeDahaVar) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) void profilSayfasiGetir(aktifSekme);
+    }, { rootMargin: "200px 0px" });
+    observer.observe(hedef);
+    return () => observer.disconnect();
+  }, [aktifListeDahaVar, aktifSekme, profilSayfasiGetir, sayfaHatasi, sayfaYukleniyor, yukleniyor]);
 
   // Supporter badge and ring colour. Shows nothing before the database update is run.
   const [destek, setDestek] = useState<{ id: string; rozet: boolean; renk: string | null } | null>(null);
@@ -172,14 +242,34 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
       <div className="min-w-0 w-full max-w-full">
         <section role="tabpanel" hidden={aktifSekme !== "anlatimlar"} className="min-w-0 w-full divide-y divide-white/10">
           {anlatimlar.length ? anlatimlar.map((anlatim) => <Link key={anlatim.id} href={`/sorular?anlatim=${anlatim.id}#anlatim-${anlatim.id}`} className="block min-w-0 py-4 hover:bg-white/[0.03]"><p className="text-xs text-slate-500">{tarihYaz(anlatim.olusturma_tarihi)}</p><p className="mt-2 break-words whitespace-pre-wrap text-sm leading-6 text-slate-200">{anlatim.icerik}</p></Link>) : <p className="py-10 text-center text-sm text-slate-500">Henüz anlatım paylaşılmamış.</p>}
+          {aktifSekme === "anlatimlar" && anlatimDahaVar && <div ref={anlatimSonuRef} role="status" className="py-4 text-center text-sm text-slate-400">{sayfaYukleniyor ? "20 anlatım daha yükleniyor…" : "Aşağı kaydırdıkça devamı yüklenir."}</div>}
         </section>
         <section role="tabpanel" hidden={aktifSekme !== "sorular"} className="min-w-0 w-full divide-y divide-white/10">
-          {sorular.length ? sorular.map((soru) => <Link key={soru.id} href={`/sorular?soru=${soru.id}#soru-${soru.id}`} className="block min-w-0 rounded-2xl border-b border-white/10 px-4 py-4 hover:bg-white/[0.03]" style={soruArkaPlanStili(soru.soru_sablonu)}><p className="break-words text-xs text-blue-300">{soru.ders} · {soru.konu} · {tarihYaz(soru.olusturma_tarihi)}</p><h2 className="mt-2 break-words font-semibold">{soru.baslik}</h2>{soru.aciklama && <p className="mt-2 line-clamp-3 break-words whitespace-pre-wrap text-sm leading-6 text-slate-300">{soru.aciklama}</p>}</Link>) : <p className="py-10 text-center text-sm text-slate-500">Henüz soru paylaşılmamış.</p>}
+          {sorular.length ? <ul className="flex flex-col gap-3 py-3">{sorular.map((soru) => (
+            <li key={soru.id} className="min-w-0">
+              <Link href={`/sorular?soru=${soru.id}#soru-${soru.id}`} className="question-card block min-w-0 transition hover:-translate-y-0.5">
+                <div className="question-card__surface">
+                  <div className="question-card__prompt" style={soruArkaPlanStili(soru.soru_sablonu)}>
+                    <div className="question-card__prompt-content">
+                      <p className="question-card__meta line-clamp-1 break-words text-xs font-semibold">{soru.ders} · {soru.konu} · {tarihYaz(soru.olusturma_tarihi)}</p>
+                      <h2 className="mt-2 line-clamp-2 break-words font-semibold leading-snug">{soru.baslik}</h2>
+                      {soru.aciklama && <p className="mt-2 line-clamp-2 break-words whitespace-pre-wrap text-sm leading-6 text-slate-300">{soru.aciklama}</p>}
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            </li>
+          ))}</ul> : <p className="py-10 text-center text-sm text-slate-500">Henüz soru paylaşılmamış.</p>}
+          {aktifSekme === "sorular" && soruDahaVar && <div ref={soruSonuRef} role="status" className="py-4 text-center text-sm text-slate-400">{sayfaYukleniyor ? "20 soru daha yükleniyor…" : "Aşağı kaydırdıkça devamı yüklenir."}</div>}
         </section>
         <section role="tabpanel" aria-label="Rozetler" hidden={aktifSekme !== "rozetler"} className="min-w-0 w-full">
           <RozetlerBolumu itibar={itibar} kendiProfilim={benimProfilim} />
         </section>
       </div>
+      {sayfaHatasi && aktifSekme !== "rozetler" && <div role="alert" className="mt-3 text-center text-sm text-rose-300">
+        <p>{sayfaHatasi}</p>
+        <button type="button" onClick={() => void profilSayfasiGetir(aktifSekme)} className="mt-2 min-h-10 underline underline-offset-4">Tekrar dene</button>
+      </div>}
       </>}
       {hata && <p role="alert" className="mt-4 text-sm text-rose-300">{hata}</p>}
       {qrAcik && <div role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setQrAcik(false); }} className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4">
