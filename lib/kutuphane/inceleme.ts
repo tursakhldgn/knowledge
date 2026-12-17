@@ -44,6 +44,25 @@ export function anahtarKelimeler(ad: string, metin: string): string[] {
   return [...kokler.values()].sort((a, b) => b.puan - a.puan).slice(0, AZAMI_KELIME).map((x) => x.bicim);
 }
 
+// A short summary without AI: the three sentences of the file that carry the most key words.
+export function ozetCumleleri(metin: string, kelimeler: string[]): string[] {
+  // The key words come strongest first, so an earlier word weighs more.
+  const agirlik = new Map(kelimeler.map((k, i) => [sade(k).slice(0, 5), kelimeler.length - i]));
+  const cumleler = metin.slice(0, AZAMI_METIN)
+    .split(/\n\s*\n/)
+    .flatMap((paragraf) => paragraf.replace(/\s+/g, " ").split(/(?<=[.!?])\s+(?=\p{Lu})/u))
+    .map((c) => c.trim());
+  const adaylar = cumleler.flatMap((c, sira) => {
+    const harf = c.match(/\p{L}/gu)?.length ?? 0;
+    // Skip headings, formulas, answer choices and lines that are too long to be one sentence.
+    if (c.length < 40 || c.length > 260 || harf < c.length * 0.65 || !/[.!?:]$/.test(c) || /[CD] ?\).*[DE] ?\)/.test(c)) return [];
+    const bulunan = new Set(kelimelere(c).map((k) => sade(k).slice(0, 5)).filter((k) => agirlik.has(k)));
+    return bulunan.size >= 2 ? [{ c, sira, puan: [...bulunan].reduce((t, k) => t + agirlik.get(k)!, 0) / Math.sqrt(c.length) }] : [];
+  });
+  const secilen = adaylar.sort((a, b) => b.puan - a.puan).filter((a, i, l) => l.findIndex((x) => x.c === a.c) === i).slice(0, 3);
+  return secilen.sort((a, b) => a.sira - b.sira).map((a) => a.c);
+}
+
 // The database search wants a good share of the words to match, so they are searched in small groups.
 export function aramaGruplari(kelimeler: string[]): string[] {
   const gruplar: string[][] = [];

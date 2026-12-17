@@ -1,5 +1,6 @@
 "use client";
 
+import { etiketleriAyir } from "@/lib/etiket";
 import Hikayeler from "@/components/hikaye/Hikayeler";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -45,6 +46,7 @@ export default function Sorular({ mode = "home" }: { mode?: "home" | "discover" 
   const [filtrelerAcik, setFiltrelerAcik] = useState(false);
   const [baslik, setBaslik] = useState("");
   const [aciklama, setAciklama] = useState("");
+  const [etiketMetni, setEtiketMetni] = useState("");
   const [yeniAnlatim, setYeniAnlatim] = useState<Record<string, string>>({});
   const [mesaj, setMesaj] = useState("");
   const [profilEksik, setProfilEksik] = useState(false);
@@ -344,9 +346,11 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
         bildir("Başlık en az 5 karakter olmalı.");
         return;
       }
+      const etiketler = etiketleriAyir(etiketMetni);
       const { data, error } = await supabase
         .from("sorular")
-        .insert({ ders, konu, baslik, aciklama })
+        // Only sent when written, so asking keeps working before the database update.
+        .insert({ ders, konu, baslik, aciklama, ...(etiketler.length ? { etiketler } : {}) })
         .select("id")
         .single();
       if (error) {
@@ -355,6 +359,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
       }
       setBaslik("");
       setAciklama("");
+      setEtiketMetni("");
       bildir("Sorun paylaşıldı! Akışa yönlendiriliyorsun…", "bilgi");
       router.push(data?.id ? `/sorular?soru=${data.id}` : "/sorular");
     });
@@ -597,7 +602,7 @@ if (!p?.takma_ad && Date.now() - son > 3 * 24 * 60 * 60 * 1000) {
        )}
       </section>}
 
-      {mode === "create" && <SoruSorFormu paylasiliyor={!!islemde["soru-ekle"]} {...{ ders, setDers, konu, setKonu, baslik, setBaslik, aciklama, setAciklama, soruEkle, mesaj, mesajTuru }} />}
+      {mode === "create" && <SoruSorFormu paylasiliyor={!!islemde["soru-ekle"]} {...{ ders, setDers, konu, setKonu, baslik, setBaslik, aciklama, setAciklama, etiketMetni, setEtiketMetni, soruEkle, mesaj, mesajTuru }} />}
       {sikayetHedef && <SikayetPenceresi kapat={() => setSikayetHedef(null)} gonderiliyor={!!islemde[`sikayet-${sikayetHedef.id}`]} {...{ sikayetHedef, sikayetGonder, sikayetSebebi, setSikayetSebebi, sikayetAciklamasi, setSikayetAciklamasi }} />}
     </main>
   );

@@ -4,6 +4,7 @@ export type Soru = {
   konu: string;
   baslik: string;
   aciklama: string | null;
+  etiketler?: string[];
   olusturma_tarihi: string;
   kullanici_id: string;
 };

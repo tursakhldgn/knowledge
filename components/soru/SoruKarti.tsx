@@ -109,6 +109,11 @@ export default function SoruKarti({ s, buSorununAnlatimlari, oylar, profil, prof
               ) : <>
                 <h3 className="mt-1.5 text-lg font-semibold leading-snug">{s.baslik}</h3>
                 {s.aciklama && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-300">{s.aciklama}</p>}
+                {!!s.etiketler?.length && (
+                  <ul aria-label="Konu etiketleri" className="mt-2 flex flex-wrap gap-1.5">
+                    {s.etiketler.map((etiketAdi) => <li key={etiketAdi} className="rounded-full bg-white/5 px-2.5 py-1 text-xs text-slate-300 [overflow-wrap:anywhere]">#{etiketAdi}</li>)}
+                  </ul>
+                )}
                 <div className="-mx-2.5 mt-1 flex items-center">
                   <button
                     onClick={() => paylas()}

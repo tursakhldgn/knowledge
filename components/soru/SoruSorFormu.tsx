@@ -1,7 +1,7 @@
 import { DERSLER, DERS_LISTESI } from "@/lib/dersler";
 import { KUTU } from "./tipler";
 
-export default function SoruSorFormu({ ders, setDers, konu, setKonu, baslik, setBaslik, aciklama, setAciklama, soruEkle, paylasiliyor, mesaj, mesajTuru }: {
+export default function SoruSorFormu({ ders, setDers, konu, setKonu, baslik, setBaslik, aciklama, setAciklama, etiketMetni, setEtiketMetni, soruEkle, paylasiliyor, mesaj, mesajTuru }: {
   ders: string;
   setDers: (v: string) => void;
   konu: string;
@@ -10,6 +10,8 @@ export default function SoruSorFormu({ ders, setDers, konu, setKonu, baslik, set
   setBaslik: (v: string) => void;
   aciklama: string;
   setAciklama: (v: string) => void;
+  etiketMetni: string;
+  setEtiketMetni: (v: string) => void;
   soruEkle: () => unknown;
   paylasiliyor: boolean;
   mesaj: string;
@@ -56,6 +58,14 @@ export default function SoruSorFormu({ ders, setDers, konu, setKonu, baslik, set
           placeholder="Detay (isteğe bağlı)"
           value={aciklama}
           onChange={(e) => setAciklama(e.target.value)}
+        />
+        <input
+          className={KUTU}
+          placeholder="Konu etiketleri (isteğe bağlı): limit, türev"
+          aria-label="Konu etiketleri, virgülle ayır, en fazla 3"
+          maxLength={100}
+          value={etiketMetni}
+          onChange={(e) => setEtiketMetni(e.target.value)}
         />
         <button
           onClick={soruEkle}

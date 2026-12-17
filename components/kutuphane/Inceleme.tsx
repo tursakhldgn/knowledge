@@ -9,7 +9,7 @@ import { KaiTuyu } from "@/components/KaiTuyu";
 import { DERS_LISTESI } from "@/lib/dersler";
 import { supabase } from "@/lib/supabase";
 import type { Dosya } from "@/lib/kutuphane/depo";
-import { anahtarKelimeler, aramaGruplari, pdfMetni } from "@/lib/kutuphane/inceleme";
+import { anahtarKelimeler, aramaGruplari, ozetCumleleri, pdfMetni } from "@/lib/kutuphane/inceleme";
 import { AZAMI_OCR_SAYFASI, ocrMetni } from "@/lib/kutuphane/ocr";
 import { girdi, gorselMi } from "./ortak";
 
@@ -74,6 +74,7 @@ async function toplulukta(gruplar: string[]): Promise<Sonuc> {
 export default function Inceleme({ d }: { d: Dosya }) {
   const [kelimeler, setKelimeler] = useState<string[] | null>(null);
   const [sonuc, setSonuc] = useState<Sonuc | null>(null);
+  const [ozet, setOzet] = useState<string[]>([]);
   const [mesgul, setMesgul] = useState(false);
   const [mesaj, setMesaj] = useState("");
   const [ilerleme, setIlerleme] = useState("");
@@ -96,7 +97,10 @@ export default function Inceleme({ d }: { d: Dosya }) {
           (sayfa, toplam) => setIlerleme(toplam > 1 ? `Sayfa ${sayfa}/${toplam} okunuyor…` : "Fotoğraftaki yazı okunuyor…"), denetim.signal);
       }
       const bulunan = anahtarKelimeler(d.ad, metin);
-      if (metin.trim() && bulunan.length) setKelimeler(bulunan);
+      if (metin.trim() && bulunan.length) {
+        setOzet(ozetCumleleri(metin, bulunan));
+        setKelimeler(bulunan);
+      }
       else setMesaj("Bu dosyada okunabilir yazı bulunamadı. Daha net, düz çekilmiş bir sayfa dene. El yazısı çoğu zaman okunamaz.");
     } catch {
       if (!denetim.signal.aborted) setMesaj("Dosya okunamadı. İnternetini kontrol edip tekrar dene; dosya şifreli ya da bozuk da olabilir.");
@@ -132,6 +136,15 @@ export default function Inceleme({ d }: { d: Dosya }) {
 
       {mesgul && !kelimeler && ilerleme && (
         <p className="text-center text-xs leading-5 text-slate-400">Taranmış sayfalar cihazında okunuyor; ilk seferde biraz uzun sürebilir. En fazla ilk {AZAMI_OCR_SAYFASI} sayfaya bakılır.</p>
+      )}
+
+      {kelimeler && ozet.length > 0 && (
+        <div className="rounded-2xl bg-white/5 p-4">
+          <p className="text-sm font-semibold">Dosyandan öne çıkan cümleler</p>
+          <ul className="mt-2 flex list-disc flex-col gap-2 pl-4 text-sm leading-6 text-slate-300">
+            {ozet.map((c) => <li key={c} className="[overflow-wrap:anywhere]">{c}</li>)}
+          </ul>
+        </div>
       )}
 
       {kelimeler && (
