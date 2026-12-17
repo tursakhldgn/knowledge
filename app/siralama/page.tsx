@@ -1,141 +1,274 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { FiArrowRight, FiCheck } from "react-icons/fi";
 import { supabase } from "@/lib/supabase";
 import ProfilGorseli from "@/components/ProfilGorseli";
 
-type SiraKullanicisi = {
+type Donem = "hafta" | "tum";
+type Kisi = {
+  donem: Donem;
   sira: number;
   kullanici_id: string;
   takma_ad: string | null;
   avatar_url: string | null;
-  avatar_cerceve_yolu?: string | null;
+  avatar_cerceve_yolu: string | null;
   puan: number;
-  anlatim_sayisi: number;
+  anlatim: number;
+};
+type Soru = { id: string; ders: string; konu: string; baslik: string; olusturma_tarihi: string };
+type Ozet = {
+  siralama: Kisi[];
+  topluluk: { soru: number; anlatim: number; faydali: number };
+  bekleyen_sayisi: number;
+  bekleyen: Soru[];
 };
 
-export default function Siralama() {
+const HAFTALIK_HEDEF = 3;
+const TASLAR = [
+  { ad: "İlk anlatım", tur: "anlatim", hedef: 1 },
+  { ad: "İlk faydalı oy", tur: "puan", hedef: 1 },
+  { ad: "5 anlatım", tur: "anlatim", hedef: 5 },
+  { ad: "10 faydalı oy", tur: "puan", hedef: 10 },
+  { ad: "25 anlatım", tur: "anlatim", hedef: 25 },
+  { ad: "50 faydalı oy", tur: "puan", hedef: 50 },
+] as const;
+
+const KART = "rounded-3xl border border-white/10 bg-slate-900/80 p-5 sm:p-6";
+
+function ad(kisi: Kisi) {
+  return kisi.takma_ad ? `@${kisi.takma_ad}` : "İsimsiz öğrenci";
+}
+
+function zaman(tarih: string) {
+  const saat = Math.floor((Date.now() - new Date(tarih).getTime()) / 3_600_000);
+  if (saat < 1) return "az önce";
+  if (saat < 24) return `${saat} saat önce`;
+  return `${Math.floor(saat / 24)} gün önce`;
+}
+
+function hedefMetni(ben: Kisi | undefined, ustteki: Kisi | undefined, donem: Donem) {
+  if (!ben) return donem === "hafta" ? "Bu hafta henüz listede değilsin. Bir anlatım yaz, listeye gir." : "İlk anlatımını yaz, listeye gir.";
+  if (!ustteki) return "Zirvedesin. Yerini korumak için anlatmaya devam et.";
+  const fark = ustteki.puan - ben.puan + 1;
+  return `${ustteki.sira}. sıraya geçmek için ${fark} faydalı oy daha.`;
+}
+
+export default function Katki() {
   const router = useRouter();
-  const [liste, setListe] = useState<SiraKullanicisi[]>([]);
+  const [ozet, setOzet] = useState<Ozet | null>(null);
   const [benimId, setBenimId] = useState("");
-  const [yukleniyor, setYukleniyor] = useState(true);
+  const [donem, setDonem] = useState<Donem>("hafta");
+  const [ders, setDers] = useState("");
   const [hata, setHata] = useState("");
+  const [deneme, setDeneme] = useState(0);
 
   useEffect(() => {
     let aktif = true;
-    let kanal: ReturnType<typeof supabase.channel> | null = null;
     let zamanlayici: ReturnType<typeof setTimeout> | undefined;
 
-    async function siralamayiGetir() {
-      const { data: kullanici } = await supabase.auth.getUser();
+    async function getir() {
+      const { data: oturum } = await supabase.auth.getSession();
       if (!aktif) return;
-      if (!kullanici.user) {
+      if (!oturum.session) {
         router.replace("/giris");
         return;
       }
-      setBenimId(kullanici.user.id);
-
-      const { data, error } = await supabase.rpc("topluluk_siralamasi");
-
+      setBenimId(oturum.session.user.id);
+      const { data, error } = await supabase.rpc("katki_ozeti");
       if (!aktif) return;
-      if (error) {
-        setHata("Sıralama yüklenemedi. Biraz sonra tekrar dene.");
-        setYukleniyor(false);
-        return;
+      if (error) setHata("Sayfa yüklenemedi.");
+      else {
+        setOzet(data as Ozet);
+        setHata("");
       }
-
-      const siralama = (data ?? []) as SiraKullanicisi[];
-      const kullaniciIdleri = siralama.map((kisi) => kisi.kullanici_id);
-      if (kullaniciIdleri.length) {
-        const { data: profiller, error: profilHatasi } = await supabase
-          .from("profil_kartlari")
-          .select("kullanici_id, avatar_cerceve_yolu")
-          .in("kullanici_id", kullaniciIdleri);
-        if (!aktif) return;
-        if (profilHatasi) {
-          setHata("Profil görselleri yüklenemedi. Biraz sonra tekrar dene.");
-          setYukleniyor(false);
-          return;
-        }
-        const cerceveler = new Map((profiller ?? []).map((profil) => [profil.kullanici_id, profil.avatar_cerceve_yolu]));
-        siralama.forEach((kisi) => { kisi.avatar_cerceve_yolu = cerceveler.get(kisi.kullanici_id) ?? null; });
-      }
-      setListe(siralama);
-      setHata("");
-      setYukleniyor(false);
     }
 
     function yenilemeyiPlanla() {
       if (zamanlayici) clearTimeout(zamanlayici);
-      zamanlayici = setTimeout(() => void siralamayiGetir(), 150);
+      zamanlayici = setTimeout(() => void getir(), 1000);
     }
 
-    void siralamayiGetir();
-    kanal = supabase
-      .channel("topluluk-siralamasi")
+    void getir();
+    const kanal = supabase
+      .channel("katki-sayfasi")
+      .on("postgres_changes", { event: "*", schema: "public", table: "sorular" }, yenilemeyiPlanla)
       .on("postgres_changes", { event: "*", schema: "public", table: "anlatimlar" }, yenilemeyiPlanla)
       .on("postgres_changes", { event: "*", schema: "public", table: "oylar" }, yenilemeyiPlanla)
-      .on("postgres_changes", { event: "*", schema: "public", table: "profiller" }, yenilemeyiPlanla)
       .subscribe();
 
     return () => {
       aktif = false;
       if (zamanlayici) clearTimeout(zamanlayici);
-      if (kanal) void supabase.removeChannel(kanal);
+      void supabase.removeChannel(kanal);
     };
-  }, [router]);
+  }, [router, deneme]);
 
-  const ben = liste.find((kisi) => kisi.kullanici_id === benimId);
+  const donemListesi = ozet?.siralama.filter((k) => k.donem === donem) ?? [];
+  const ben = donemListesi.find((k) => k.kullanici_id === benimId);
+  const ustteki = ben ? donemListesi.find((k) => k.sira === ben.sira - 1) : undefined;
+  // Rows outside the top ten are only fetched for the goal line.
+  const liste = donemListesi.filter((k) => k.sira <= 10);
+  const tumBen = ozet?.siralama.find((k) => k.donem === "tum" && k.kullanici_id === benimId);
+  const haftaBen = ozet?.siralama.find((k) => k.donem === "hafta" && k.kullanici_id === benimId);
+  const haftalikAnlatim = haftaBen?.anlatim ?? 0;
+  const dersler = [...new Set(ozet?.bekleyen.map((s) => s.ders) ?? [])];
+  const seciliDers = dersler.includes(ders) ? ders : "";
+  const bekleyen = (ozet?.bekleyen ?? []).filter((s) => !seciliDers || s.ders === seciliDers).slice(0, 5);
+  const podyum = liste.slice(0, 3);
 
   return (
-    <main data-app-theme="light" className="mx-auto min-h-dvh w-full max-w-5xl px-4 pt-6 pb-28 text-slate-100 sm:px-6 sm:pt-10 xl:px-8">
-      <header className="mb-6 rounded-3xl border border-amber-200/10 bg-gradient-to-br from-amber-300/10 via-slate-900 to-slate-900 p-6 sm:p-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-200">Katkıların görünür olsun</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">Topluluk sıralaması</h1>
-        <p className="mt-3 max-w-xl text-sm leading-6 text-slate-400">Anlatımlarına gelen her faydalı oy bir puan kazandırır. Sıralama yeni oylarla kendiliğinden güncellenir.</p>
-        <p className="mt-4 inline-flex rounded-full border border-white/10 bg-slate-950/60 px-3 py-1.5 text-xs text-slate-400">Tüm zamanlar</p>
+    <main data-app-theme="light" className="mx-auto min-h-dvh w-full max-w-5xl px-4 pb-32 pt-6 text-slate-100 sm:px-6 sm:pt-10">
+      <header className="mb-5">
+        <h1 className="text-3xl font-bold tracking-tight">Katkı</h1>
+        <p className="mt-2 text-sm leading-6 text-slate-400">Birinin takıldığı soruyu anlat. Aldığın her faydalı oy bir puan.</p>
       </header>
 
-      {ben && ben.sira > 10 && (
-        <div className="mb-4 flex items-center justify-between rounded-2xl border border-cyan-300/20 bg-cyan-300/10 px-4 py-3 text-sm">
-          <span className="text-cyan-100">Senin sıran: <strong>#{ben.sira}</strong></span>
-          <span className="text-cyan-200">{ben.puan} puan</span>
+      {hata && (
+        <div role="alert" className={`${KART} mb-4 flex flex-wrap items-center justify-between gap-3`}>
+          <span className="text-sm">{hata}</span>
+          <button type="button" onClick={() => setDeneme((x) => x + 1)} className="min-h-11 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-on-accent">Tekrar dene</button>
         </div>
       )}
 
-      <section className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900/75 shadow-xl shadow-black/10">
-        <div className="grid grid-cols-[3rem_minmax(0,1fr)_auto] gap-3 border-b border-white/10 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 sm:grid-cols-[4rem_minmax(0,1fr)_7rem_7rem]">
-          <span>Sıra</span><span>Öğrenci</span><span className="text-right sm:text-center">Anlatım</span><span className="text-right">Puan</span>
-        </div>
-
-        {yukleniyor ? (
-          <p className="px-5 py-12 text-center text-sm text-slate-400">Sıralama yükleniyor…</p>
-        ) : hata ? (
-          <p role="alert" className="px-5 py-12 text-center text-sm text-rose-200">{hata}</p>
-        ) : liste.length === 0 ? (
-          <div className="px-5 py-12 text-center">
-            <p className="font-medium text-slate-200">Henüz sıralama oluşmadı</p>
-            <p className="mt-2 text-sm text-slate-400">İlk anlatımı paylaş, topluluğa katkıda bulun.</p>
-          </div>
-        ) : (
-          liste.slice(0, 10).map((kisi, index) => (
-            <article key={kisi.kullanici_id} className={`grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-white/5 px-4 py-3.5 last:border-0 sm:grid-cols-[4rem_minmax(0,1fr)_7rem_7rem] ${kisi.kullanici_id === benimId ? "bg-cyan-300/5" : ""}`}>
-              <span className={`text-center text-sm font-bold ${index < 3 ? "text-amber-200" : "text-slate-500"}`}>#{index + 1}</span>
-              <div className="flex min-w-0 items-center gap-3">
-                <ProfilGorseli avatarUrl={kisi.avatar_url} cerceveYolu={kisi.avatar_cerceve_yolu} ad={kisi.takma_ad} boyut="h-10 w-10" sizes="40px" />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-100">{kisi.takma_ad ? `@${kisi.takma_ad}` : "İsimsiz öğrenci"}</p>
-                  {kisi.kullanici_id === benimId && <p className="text-xs text-cyan-300">Sen</p>}
+      {!ozet ? (!hata && <p role="status" className="py-16 text-center text-sm text-slate-400">Yükleniyor…</p>) : (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="grid gap-4">
+            <section className={KART} aria-labelledby="durum">
+              <h2 id="durum" className="text-lg font-bold">Senin durumun</h2>
+              <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
+                {[
+                  ["Sıran", ben ? `#${ben.sira}` : "–"],
+                  ["Puan", ben?.puan ?? 0],
+                  ["Anlatım", ben?.anlatim ?? 0],
+                ].map(([etiket, deger]) => (
+                  <div key={etiket} className="rounded-2xl border border-white/10 py-3">
+                    <dd className="text-2xl font-bold text-cyan-300">{deger}</dd>
+                    <dt className="text-xs text-slate-400">{etiket}</dt>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-3 text-sm text-slate-300">{hedefMetni(ben, ustteki, donem)}</p>
+              <div className="mt-4">
+                <div className="flex justify-between text-xs text-slate-400">
+                  <span>Haftalık hedef: {HAFTALIK_HEDEF} anlatım</span>
+                  <span>{Math.min(haftalikAnlatim, HAFTALIK_HEDEF)}/{HAFTALIK_HEDEF}</span>
+                </div>
+                <div role="progressbar" aria-label="Haftalık anlatım hedefi" aria-valuemin={0} aria-valuemax={HAFTALIK_HEDEF} aria-valuenow={Math.min(haftalikAnlatim, HAFTALIK_HEDEF)} className="mt-1.5 h-2 overflow-hidden rounded-full border border-white/10">
+                  <div className="h-full rounded-full bg-blue-600" style={{ width: `${(Math.min(haftalikAnlatim, HAFTALIK_HEDEF) / HAFTALIK_HEDEF) * 100}%` }} />
                 </div>
               </div>
-              <span className="text-right text-sm text-slate-400 sm:text-center">{kisi.anlatim_sayisi}</span>
-              <span className="text-right text-sm font-semibold text-amber-100">{kisi.puan}</span>
-            </article>
-          ))
-        )}
-      </section>
-      <p className="mt-3 text-xs leading-5 text-slate-500">Puan, anlatımların aldığı faydalı oy sayısına göre hesaplanır. Eşit puanda daha çok anlatım paylaşan üstte görünür.</p>
+            </section>
+
+            <section className={KART} aria-labelledby="bekleyen">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 id="bekleyen" className="text-lg font-bold">Cevap bekleyenler</h2>
+                <span className="text-sm text-slate-400">{ozet.bekleyen_sayisi} soru</span>
+              </div>
+              {dersler.length > 1 && (
+                <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+                  {["", ...dersler].map((d) => (
+                    <button key={d || "hepsi"} type="button" aria-pressed={seciliDers === d} onClick={() => setDers(d)}
+                      className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-semibold ${seciliDers === d ? "border-cyan-300 bg-cyan-300/10 text-cyan-300" : "border-white/10 text-slate-300"}`}>
+                      {d || "Hepsi"}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {bekleyen.length === 0 ? (
+                <p className="mt-4 text-sm text-slate-400">Şu an cevap bekleyen soru yok. <Link href="/soru-ekle" className="text-cyan-300 underline">Sen bir soru sor</Link>.</p>
+              ) : (
+                <ul className="mt-3 divide-y divide-white/10">
+                  {bekleyen.map((s) => (
+                    <li key={s.id}>
+                      <Link href={`/sorular?soru=${s.id}`} className="flex min-h-14 items-center gap-3 py-3">
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold">{s.baslik}</span>
+                          <span className="block truncate text-xs text-slate-400">{s.ders} · {s.konu} · {zaman(s.olusturma_tarihi)}</span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-cyan-300">Anlat <FiArrowRight aria-hidden="true" /></span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+
+          <div className="grid gap-4">
+            <section className={KART} aria-labelledby="liste">
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="liste" className="text-lg font-bold">Sıralama</h2>
+                <div className="flex rounded-full border border-white/10 p-1">
+                  {([["hafta", "Bu hafta"], ["tum", "Tüm zamanlar"]] as const).map(([id, etiket]) => (
+                    <button key={id} type="button" aria-pressed={donem === id} onClick={() => setDonem(id)}
+                      className={`min-h-9 rounded-full px-3 text-xs font-semibold ${donem === id ? "bg-blue-600 text-on-accent" : "text-slate-400"}`}>
+                      {etiket}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {liste.length === 0 ? (
+                <p className="py-10 text-center text-sm text-slate-400">{donem === "hafta" ? "Bu hafta henüz kimse anlatmadı. İlk sıra boş!" : "Henüz sıralama oluşmadı."}</p>
+              ) : (
+                <>
+                  <ol className="mt-5 flex items-end justify-center gap-2">
+                    {podyum.map((k, i) => (
+                      <li key={k.kullanici_id} className={`w-1/3 ${i === 0 ? "order-2" : i === 1 ? "order-1" : "order-3"}`}>
+                        <Link href={`/profil/${k.kullanici_id}`} className={`flex flex-col items-center rounded-2xl border px-2 text-center ${i === 0 ? "border-amber-300/40 bg-amber-300/10 pb-5 pt-4" : "border-white/10 py-3"}`}>
+                          <ProfilGorseli avatarUrl={k.avatar_url} cerceveYolu={k.avatar_cerceve_yolu} ad={k.takma_ad} boyut={i === 0 ? "h-16 w-16" : "h-12 w-12"} sizes="64px" />
+                          <span className="mt-2 w-full truncate text-xs font-semibold">{ad(k)}</span>
+                          <span className="text-xs text-slate-400">#{k.sira} · {k.puan} puan</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ol>
+                  {liste.length > 3 && (
+                    <ol className="mt-3 divide-y divide-white/10">
+                      {liste.slice(3).map((k) => (
+                        <li key={k.kullanici_id}>
+                          <Link href={`/profil/${k.kullanici_id}`} className="flex min-h-14 items-center gap-3 py-2">
+                            <span className="w-7 text-center text-sm font-bold text-slate-400">{k.sira}</span>
+                            <ProfilGorseli avatarUrl={k.avatar_url} cerceveYolu={k.avatar_cerceve_yolu} ad={k.takma_ad} />
+                            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{ad(k)}{k.kullanici_id === benimId && <span className="ml-1 text-xs text-cyan-300">Sen</span>}</span>
+                            <span className="text-sm text-slate-300">{k.puan} puan</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </>
+              )}
+            </section>
+
+            <section className={KART} aria-labelledby="hafta">
+              <h2 id="hafta" className="text-lg font-bold">Bu hafta toplulukta</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-300">{ozet.topluluk.soru} soru soruldu, {ozet.topluluk.anlatim} anlatım yazıldı, {ozet.topluluk.faydali} faydalı oy verildi.</p>
+            </section>
+
+            <section className={KART} aria-labelledby="taslar">
+              <h2 id="taslar" className="text-lg font-bold">Kilometre taşların</h2>
+              <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {TASLAR.map((t) => {
+                  const deger = tumBen?.[t.tur] ?? 0;
+                  const tamam = deger >= t.hedef;
+                  return (
+                    <li key={t.ad} className={`rounded-2xl border p-3 ${tamam ? "border-cyan-300 bg-cyan-300/10" : "border-white/10"}`}>
+                      <p className="text-xs font-semibold">{t.ad}</p>
+                      <p className={`mt-1 flex items-center gap-1 text-xs ${tamam ? "text-cyan-300" : "text-slate-400"}`}>
+                        {tamam ? <><FiCheck aria-hidden="true" /> Tamam</> : `${deger}/${t.hedef}`}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

@@ -204,7 +204,7 @@ export default function Menu() {
               { href: "/sorular", label: "Ana sayfa" },
               { href: "/kesfet", label: "Keşfet" },
               { href: "/mesajlar", label: "Mesajlar" },
-              { href: "/siralama", label: "Sıralama" },
+              { href: "/siralama", label: "Katkı" },
               { href: "/kai-koc", label: "KAI Koç" },
               { href: "/profil", label: "Profil" },
             ].map((item) => {
@@ -246,7 +246,7 @@ export default function Menu() {
               { href: "/sorular", label: "Ana sayfa", icon: "home" },
               { href: "/kesfet", label: "Keşfet", icon: "discover" },
               { href: "/mesajlar", label: "DM", icon: "chat" },
-              { href: "/siralama", label: "Sıralama", icon: "rank" },
+              { href: "/siralama", label: "Katkı", icon: "rank" },
               { href: "/kai-koc", label: "KAI Koç", icon: "kai" },
               { href: "/profil", label: "Profil", icon: "profile" },
             ].map((item) => {
