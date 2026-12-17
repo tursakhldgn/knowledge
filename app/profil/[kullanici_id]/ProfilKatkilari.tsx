@@ -1,5 +1,6 @@
 "use client";
 
+import { PROFIL_RENKLERI } from "@/lib/abonelik";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -87,6 +88,16 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
     return () => { aktif = false; };
   }, [kullaniciId, router]);
 
+  // Supporter badge and ring colour. Shows nothing before the database update is run.
+  const [destek, setDestek] = useState<{ id: string; rozet: boolean; renk: string | null } | null>(null);
+  useEffect(() => {
+    void supabase.rpc("profil_destegi", { p_kullanici: kullaniciId }).then(({ data }) => {
+      const satir = (data as { rozet: boolean; renk: string | null }[] | null)?.[0];
+      setDestek(satir ? { id: kullaniciId, ...satir } : null);
+    });
+  }, [kullaniciId]);
+  const benimDestek = destek?.id === kullaniciId ? destek : null;
+
   async function takipDegistir() {
     if (!benimId || benimId === kullaniciId || takipIslemi) return;
     setTakipIslemi(true);
@@ -125,11 +136,11 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
   return <main data-app-theme="light" className="mx-auto min-h-dvh min-w-0 w-full max-w-2xl overflow-x-hidden px-4 pt-4 pb-28 text-slate-100 sm:px-6">
     {yukleniyor ? <p className="py-16 text-center text-slate-400">Profil yükleniyor…</p> : hata && !profil ? <p role="alert" className="rounded-2xl border border-rose-300/20 bg-rose-300/10 p-5 text-rose-200">{hata}</p> : profil && <>
       <header className="flex items-center gap-5 py-5 sm:gap-10">
-        <span className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-blue-500 bg-slate-800 text-3xl font-bold text-white sm:h-32 sm:w-32">
+        <span className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-blue-500 bg-slate-800 text-3xl font-bold text-white sm:h-32 sm:w-32" style={{ borderColor: PROFIL_RENKLERI.find((r) => r.id === benimDestek?.renk)?.kod }}>
           {profil.avatar_url ? <Image src={profil.avatar_url} alt={`${profil.takma_ad ?? "Kullanıcı"} profil fotoğrafı`} fill sizes="128px" unoptimized className="object-cover" /> : profil.takma_ad?.[0]?.toLocaleUpperCase("tr-TR") ?? "?"}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-3"><h1 className="truncate text-xl font-semibold">{profil.ad || "İsimsiz"}</h1>{itibar?.rozet && <button type="button" onClick={() => sekmeyeGit("rozetler")} title={`${itibar.rozet} rozeti`} aria-label={`${itibar.rozet} rozeti, rozetleri gör`} className="-m-1 rounded-full p-1 hover:bg-white/5"><RozetGorseli seviye={ROZETLER.indexOf(itibar.rozet) + 1} boyut={26} /></button>}{benimProfilim && <span className="rounded-full bg-white/5 px-3 py-1 text-xs text-slate-400">Profilim</span>}</div>
+          <div className="flex flex-wrap items-center gap-3"><h1 className="truncate text-xl font-semibold">{profil.ad || "İsimsiz"}</h1>{itibar?.rozet && <button type="button" onClick={() => sekmeyeGit("rozetler")} title={`${itibar.rozet} rozeti`} aria-label={`${itibar.rozet} rozeti, rozetleri gör`} className="-m-1 rounded-full p-1 hover:bg-white/5"><RozetGorseli seviye={ROZETLER.indexOf(itibar.rozet) + 1} boyut={26} /></button>}{benimDestek?.rozet && <span className="rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-xs font-semibold text-cyan-200">Destekçi</span>}{benimProfilim && <span className="rounded-full bg-white/5 px-3 py-1 text-xs text-slate-400">Profilim</span>}</div>
           <div className="mt-4 flex justify-between gap-2 text-center text-xs sm:max-w-md sm:justify-start sm:gap-8 sm:text-sm">
             <span><strong className="block text-base text-white sm:inline">{anlatimToplami}</strong><span className="sm:ml-1">anlatım</span></span>
             <span><strong className="block text-base text-white sm:inline">{takipciSayisi}</strong><span className="sm:ml-1">takipçi</span></span>

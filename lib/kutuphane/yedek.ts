@@ -49,3 +49,19 @@ export async function iceAktar(uid: string, zip: File) {
   }
   return { eklenen, atlanan };
 }
+
+// Supporter export: a readable ZIP with folders and the original file names (not a backup format).
+export async function klasorluAktar(uid: string) {
+  const dosyalar = await dosyalariGetir(uid);
+  if (dosyalar.reduce((t, d) => t + d.boyut, 0) > YEDEK_SINIRI) throw new Error("Kütüphane 300 MB’tan büyük, tek ZIP olarak aktarılamıyor.");
+  const temiz = (s: string) => s.replace(/[\\/:*?"<>|]+/g, "-").replace(/^\.+/, "").trim() || "Adsız";
+  const icerik: Record<string, Uint8Array> = {};
+  for (const d of dosyalar) {
+    const klasor = temiz(d.klasor || "Klasörsüz");
+    const ad = temiz(d.ad);
+    let yol = `${klasor}/${ad}`;
+    for (let i = 2; yol in icerik; i++) yol = `${klasor}/${ad.replace(/(\.[^.]+)?$/, ` (${i})$1`)}`;
+    icerik[yol] = new Uint8Array(await d.icerik.arrayBuffer());
+  }
+  return new Blob([new Uint8Array(zipSync(icerik, { level: 0 }))], { type: "application/zip" });
+}

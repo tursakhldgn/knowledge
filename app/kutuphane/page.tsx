@@ -10,7 +10,8 @@ import { supabase } from "@/lib/supabase";
 import { dosyalariGetir, dosyaSil, dosyaYaz, klasorDegistir, klasorleriGetir, klasorYaz, topluIslem, type Dosya } from "@/lib/kutuphane/depo";
 import { hatirlatmayiErtele, yedekAlindi, yedekUyarisi } from "@/lib/kutuphane/hatirlatma";
 import { dosyaHazirla, HAZIR_KATEGORILER, TURLER } from "@/lib/kutuphane/analiz";
-import { disaAktar, iceAktar } from "@/lib/kutuphane/yedek";
+import { useYetkiler } from "@/lib/abonelik";
+import { disaAktar, iceAktar, klasorluAktar } from "@/lib/kutuphane/yedek";
 import Panel from "@/components/kutuphane/Panel";
 import DosyaDetayi from "@/components/kutuphane/DosyaDetayi";
 import DosyaListesi from "@/components/kutuphane/DosyaListesi";
@@ -84,6 +85,7 @@ export default function Kutuphane() {
   const [suruklemede, setSuruklemede] = useState(false);
   const [secimModu, setSecimModu] = useState(false);
   const [secilenler, setSecilenler] = useState<Set<string>>(new Set());
+  const yetkiler = useYetkiler();
   const [uyari, setUyari] = useState<ReturnType<typeof yedekUyarisi>>(null);
   const dosyaGirdisi = useRef<HTMLInputElement>(null);
   const zipGirdisi = useRef<HTMLInputElement>(null);
@@ -601,6 +603,13 @@ export default function Kutuphane() {
           <button type="button" className={menuSatiri} onClick={() => setPencere({ tur: "klasor" })}><FiFolderPlus aria-hidden="true" /> Yeni klasör</button>
           <button type="button" className={menuSatiri} onClick={() => { setPencere(null); zipGirdisi.current?.click(); }}><FiUpload aria-hidden="true" /> ZIP içe aktar</button>
           <button type="button" className={menuSatiri} disabled={!dosyalar.length} onClick={() => void disaAktarZip()}><FiDownload aria-hidden="true" /> ZIP olarak dışa aktar</button>
+          {yetkiler?.includes("toplu_aktarim") && (
+            <button type="button" className={menuSatiri} disabled={!dosyalar.length} onClick={async () => {
+              setPencere(null);
+              setMesgul("Dosyalar hazırlanıyor…");
+              await calistir(async () => { indir(await klasorluAktar(uid!), "dosyalarim.zip"); }, "Dosyalar indirildi.");
+            }}><FiDownload aria-hidden="true" /> Klasörlere göre indir (Destekçi)</button>
+          )}
         </Panel>
       )}
 
