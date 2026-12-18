@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { FiArrowRight } from "react-icons/fi";
-import Pomodoro from "@/components/Pomodoro";
 
 const OZELLIKLER = [
+  { href: "/pomodoro", ad: "Pomodoro", aciklama: "Odak sayacı. Açtığında ekran yan döner; süreler ücretsiz." },
   { href: "/kutuphane", ad: "Kütüphanem", aciklama: "Notlarını ve dosyalarını cihazında sakla, KAI ile incele." },
   { href: "/gelisim", ad: "Gelişim analizi", aciklama: "Hangi konularda ilerlediğini gör." },
   { href: "/kaydedilenler", ad: "Kaydedilenler", aciklama: "Sonra bakmak için kaydettiğin sorular." },
@@ -12,9 +12,9 @@ export default function Katki() {
   return (
     <main data-app-theme="light" className="mx-auto min-h-dvh w-full max-w-5xl px-4 pb-32 pt-6 text-slate-100 sm:px-6 sm:pt-10">
       <header className="mb-5">
-        <h1 className="text-3xl font-bold tracking-tight">Katkı</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Özellik Merkezi</h1>
       </header>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4">
         <ul className="grid gap-3">
           {OZELLIKLER.map((o) => (
             <li key={o.href}>
@@ -28,7 +28,6 @@ export default function Katki() {
             </li>
           ))}
         </ul>
-        <Pomodoro />
       </div>
     </main>
   );

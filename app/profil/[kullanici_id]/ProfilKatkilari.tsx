@@ -205,9 +205,17 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
   const tarihYaz = (tarih: string) => new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium" }).format(new Date(tarih));
   const benimProfilim = benimId === kullaniciId;
 
-  return <main data-app-theme="light" className="mx-auto min-h-dvh min-w-0 w-full max-w-2xl overflow-x-hidden px-4 pt-4 pb-28 text-slate-100 sm:px-6">
+  return <main data-app-theme="light" className="relative mx-auto min-h-dvh min-w-0 w-full max-w-2xl overflow-x-hidden px-4 pt-4 pb-28 text-slate-100 sm:px-6">
+    {profil && !benimProfilim && !yukleniyor && (
+          <div className="absolute right-4 top-4 z-20 sm:right-6">
+            <button type="button" aria-label="Diğer seçenekler" aria-haspopup="menu" aria-expanded={menuAcik} onClick={() => setMenuAcik((a) => !a)} className="flex min-h-10 min-w-10 items-center justify-center rounded-lg bg-white/10 px-3 text-lg font-bold text-white">⋯</button>
+            {menuAcik && <div role="menu" className="absolute right-0 top-11 z-20 min-w-44 rounded-xl border border-white/10 bg-slate-900 p-1 shadow-xl">
+              <button role="menuitem" type="button" disabled={engelIslemi} onClick={() => { setMenuAcik(false); void engelDegistir(); }} className="min-h-10 w-full rounded-lg px-3 text-left text-sm font-semibold text-rose-300 hover:bg-white/5 disabled:opacity-60">{engelli ? "Engeli kaldır" : "Kullanıcıyı engelle"}</button>
+            </div>}
+          </div>
+    )}
     {yukleniyor ? <p className="py-16 text-center text-slate-400">Profil yükleniyor…</p> : hata && !profil ? <p role="alert" className="rounded-2xl border border-rose-300/20 bg-rose-300/10 p-5 text-rose-200">{hata}</p> : profil && <>
-      <header className="flex items-center gap-5 py-5 sm:gap-10">
+      <header className="flex items-center gap-5 py-5 pr-10 sm:gap-10">
         <ProfilGorseli avatarUrl={profil.avatar_url} cerceveYolu={profil.avatar_cerceve_yolu} ad={profil.takma_ad} boyut="h-24 w-24 sm:h-32 sm:w-32" sizes="128px" avatarCercevesi="border-2 border-blue-500 bg-slate-800 text-3xl text-white sm:text-4xl" cerceveRengi={PROFIL_RENKLERI.find((r) => r.id === benimDestek?.renk)?.kod} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-3"><h1 className="truncate text-xl font-semibold">{profil.ad || "İsimsiz"}</h1>{itibar?.rozet && <button type="button" onClick={() => sekmeyeGit("rozetler")} title={`${itibar.rozet} rozeti`} aria-label={`${itibar.rozet} rozeti, rozetleri gör`} className="-m-1 rounded-full p-1 hover:bg-white/5"><RozetGorseli seviye={ROZETLER.indexOf(itibar.rozet) + 1} boyut={26} /></button>}{benimDestek?.rozet && <span className="rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-xs font-semibold text-cyan-200">Destekçi</span>}{benimProfilim && <span className="rounded-full bg-white/5 px-3 py-1 text-xs text-slate-400">Profilim</span>}</div>
@@ -230,12 +238,6 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
         </> : <>
           <button disabled={takipIslemi} onClick={() => void takipDegistir()} className={`min-h-10 rounded-lg px-3 text-sm font-semibold ${takipEdiyor ? "bg-white/10 text-white" : "bg-blue-600 text-on-accent"}`}>{takipEdiyor ? "Takip ediliyor" : "Takip et"}</button>
           <Link href={`/mesajlar?kullanici=${profil.kullanici_id}`} className="flex min-h-10 items-center justify-center rounded-lg bg-white/10 px-3 text-sm font-semibold text-white">Mesaj</Link>
-          <div className="relative col-span-2 flex justify-end">
-            <button type="button" aria-label="Diğer seçenekler" aria-haspopup="menu" aria-expanded={menuAcik} onClick={() => setMenuAcik((a) => !a)} className="flex min-h-10 min-w-10 items-center justify-center rounded-lg bg-white/10 px-3 text-lg font-bold text-white">⋯</button>
-            {menuAcik && <div role="menu" className="absolute right-0 top-11 z-20 min-w-44 rounded-xl border border-white/10 bg-slate-900 p-1 shadow-xl">
-              <button role="menuitem" type="button" disabled={engelIslemi} onClick={() => { setMenuAcik(false); void engelDegistir(); }} className="min-h-10 w-full rounded-lg px-3 text-left text-sm font-semibold text-rose-300 hover:bg-white/5 disabled:opacity-60">{engelli ? "Engeli kaldır" : "Kullanıcıyı engelle"}</button>
-            </div>}
-          </div>
         </>}
       </div>
 
