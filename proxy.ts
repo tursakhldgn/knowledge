@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 /**
  * Ön kayıt (bekleme listesi) yönlendirmesi.
  *
- * AÇMAK:   hosting panelinde ONKAYIT_URL=https://onkayit-adresin.example ekle ve yeniden yayınla.
+ * AÇMAK:   hosting panelinde ONKAYIT_URL=/onkayit (sitenin kendi ön kayıt sayfası) ya da başka bir tam adres ekle ve yeniden yayınla.
  * KAPATMAK (lansman): ONKAYIT_URL değişkenini sil (ya da boş bırak) ve yeniden yayınla.
  *
  * Yönlendirme geçici (307) olduğu için tarayıcılar ve arama motorları kalıcı olarak hatırlamaz.
@@ -19,11 +19,12 @@ export function proxy(request: NextRequest) {
 
   let hedefUrl: URL;
   try {
-    hedefUrl = new URL(hedef);
+    hedefUrl = new URL(hedef, request.url); // "/onkayit" gibi göreli adres de olur.
   } catch {
     return NextResponse.next(); // Hatalı adres siteyi kilitlemesin.
   }
-  if (hedefUrl.host === request.nextUrl.host) return NextResponse.next(); // Sonsuz döngü koruması.
+  // Sonsuz döngü koruması: zaten hedef sayfadaysa dokunma.
+  if (hedefUrl.host === request.nextUrl.host && hedefUrl.pathname === request.nextUrl.pathname) return NextResponse.next();
 
   const anahtar = process.env.ONKAYIT_ANAHTAR?.trim();
   if (anahtar) {
@@ -42,5 +43,5 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // API, Next iç dosyaları, statik dosyalar ve yasal sayfalar yönlendirilmez.
-  matcher: ["/((?!api|_next|gizlilik|kosullar|favicon.ico|manifest.webmanifest|.*\\.[a-zA-Z0-9]+$).*)"],
+  matcher: ["/((?!api|_next|onkayit|gizlilik|kosullar|favicon.ico|manifest.webmanifest|.*\\.[a-zA-Z0-9]+$).*)"],
 };
