@@ -31,6 +31,10 @@ export default function OnKayit() {
     setDurum("gonderiliyor"); setHata("");
     try {
       const yanit = await fetch("/api/onkayit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eposta: temiz }) });
+      if (yanit.ok) {
+        const veri = (await yanit.clone().json().catch(() => null)) as { giris?: boolean } | null;
+        if (veri?.giris) { window.location.assign("/"); return; }
+      }
       if (!yanit.ok) {
         const veri = (await yanit.json().catch(() => null)) as { hata?: string } | null;
         setDurum("bos"); setHata(veri?.hata ?? "Kaydedilemedi. Biraz sonra tekrar dene."); return;
