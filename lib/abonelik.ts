@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 
 export const AYLIK_UCRET = "49,99 TL";
 
-export type Ozellik = "gelisim_analizi" | "destekci_rozeti" | "profil_rengi" | "toplu_aktarim" | "profil_cercevesi" | "soru_sablonlari";
+export type Ozellik = "gelisim_analizi" | "destekci_rozeti" | "profil_rengi" | "toplu_aktarim" | "profil_cercevesi" | "soru_sablonlari" | "pomodoro_ozel";
 
 export const PROFIL_RENKLERI = [
   { id: "altin", ad: "Altın", kod: "#d4a017" },

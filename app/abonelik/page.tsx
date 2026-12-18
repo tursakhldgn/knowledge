@@ -12,6 +12,7 @@ import { supabase } from "@/lib/supabase";
 const UCRETSIZ = ["Soru sor, anlatım yaz ve mesajlaş", "Kütüphanem ve ZIP yedek", "KAI Koç ve “KAI ile İncele”"];
 const DESTEKCI = [
   "Konu ve gelişim analizi",
+  "Pomodoro süre ve görünüm özelleştirme",
   "Destekçi rozeti ve profil rengi",
   "Kendi görselinle profil çerçevesi",
   "Sorular için 6 arka plan şablonu",

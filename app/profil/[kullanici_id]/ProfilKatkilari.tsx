@@ -57,6 +57,7 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
   const [takipIslemi, setTakipIslemi] = useState(false);
   const [engelli, setEngelli] = useState(false);
   const [engelIslemi, setEngelIslemi] = useState(false);
+  const [menuAcik, setMenuAcik] = useState(false);
   const [qrAcik, setQrAcik] = useState(false);
   const [aktifSekme, setAktifSekme] = useState<Sekme>("anlatimlar");
   const [yukleniyor, setYukleniyor] = useState(true);
@@ -229,7 +230,12 @@ export default function ProfilKatkilari({ kullaniciId }: { kullaniciId: string }
         </> : <>
           <button disabled={takipIslemi} onClick={() => void takipDegistir()} className={`min-h-10 rounded-lg px-3 text-sm font-semibold ${takipEdiyor ? "bg-white/10 text-white" : "bg-blue-600 text-on-accent"}`}>{takipEdiyor ? "Takip ediliyor" : "Takip et"}</button>
           <Link href={`/mesajlar?kullanici=${profil.kullanici_id}`} className="flex min-h-10 items-center justify-center rounded-lg bg-white/10 px-3 text-sm font-semibold text-white">Mesaj</Link>
-          <button type="button" disabled={engelIslemi} onClick={() => void engelDegistir()} className="min-h-10 px-3 text-sm font-semibold text-slate-400 hover:text-orange-400 disabled:opacity-60">{engelli ? "Engeli kaldır" : "Engelle"}</button>
+          <div className="relative col-span-2 flex justify-end">
+            <button type="button" aria-label="Diğer seçenekler" aria-haspopup="menu" aria-expanded={menuAcik} onClick={() => setMenuAcik((a) => !a)} className="flex min-h-10 min-w-10 items-center justify-center rounded-lg bg-white/10 px-3 text-lg font-bold text-white">⋯</button>
+            {menuAcik && <div role="menu" className="absolute right-0 top-11 z-20 min-w-44 rounded-xl border border-white/10 bg-slate-900 p-1 shadow-xl">
+              <button role="menuitem" type="button" disabled={engelIslemi} onClick={() => { setMenuAcik(false); void engelDegistir(); }} className="min-h-10 w-full rounded-lg px-3 text-left text-sm font-semibold text-rose-300 hover:bg-white/5 disabled:opacity-60">{engelli ? "Engeli kaldır" : "Kullanıcıyı engelle"}</button>
+            </div>}
+          </div>
         </>}
       </div>
 

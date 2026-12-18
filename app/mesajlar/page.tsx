@@ -11,6 +11,8 @@ import {
   MESSAGE_PREFIX,
 } from "@/lib/dm-encryption";
 import type { DmIdentity } from "@/lib/dm-encryption";
+import { kodlaCihazdaAc, sifrelemeyiOtomatikKur } from "@/lib/dm-kurulum";
+import KnowledgeSistemMesaji from "@/components/mesajlar/KnowledgeSistemMesaji";
 import SohbetListesi from "@/components/mesajlar/SohbetListesi";
 import SohbetPenceresi from "@/components/mesajlar/SohbetPenceresi";
 import SikayetPenceresi from "@/components/mesajlar/SikayetPenceresi";
@@ -49,9 +51,6 @@ export default function Mesajlar() {
   const [engelGuncelleniyor, setEngelGuncelleniyor] = useState(false);
   const [cevrimiciKullanicilar, setCevrimiciKullanicilar] = useState<Set<string>>(new Set());
   const [karsiYaziyor, setKarsiYaziyor] = useState(false);
-  const [titretmeIzni, setTitretmeIzni] = useState(false);
-  const [titretmeSonuc, setTitretmeSonuc] = useState("");
-  const [titretmeGonderiliyor, setTitretmeGonderiliyor] = useState(false);
   const [sikayetMesajiId, setSikayetMesajiId] = useState("");
   const [sikayetNedeni, setSikayetNedeni] = useState("spam");
   const [sikayetAciklama, setSikayetAciklama] = useState("");
@@ -72,12 +71,13 @@ export default function Mesajlar() {
   const aktifSohbetRef = useRef("");
   const urlSohbetiAcildi = useRef(false);
   const dmKimligiRef = useRef<DmIdentity | null>(null);
+  const otoKurulumRef = useRef<Promise<{ kimlik: DmIdentity; kod: string }> | null>(null);
+  const [yeniKurtarmaKodu, setYeniKurtarmaKodu] = useState("");
   const karsiAnahtarRef = useRef("");
   const typingKanaliRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingKanaliHazirRef = useRef(false);
   const sonYaziyorSinyaliRef = useRef(0);
   const karsiYaziyorZamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const titretmeSonGonderimRef = useRef<Record<string, number>>({});
 
 
   useEffect(() => {
@@ -94,21 +94,6 @@ export default function Mesajlar() {
   const secilenKisi = kisiler.find((kisi) => kisi.kullanici_id === secilenId);
   const sohbetBasladi = aktifMesajlar.length > 0;
   const karsiYaziyorGoster = karsiYaziyor && !!benimId && !!secilenId && sohbetBasladi && engelDurumu === "yok";
-
-  useEffect(() => {
-    if (!benimId) return;
-    let etkin = true;
-    void supabase
-      .from("dm_titretme_izinleri")
-      .select("etkin")
-      .eq("kullanici_id", benimId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!etkin) return;
-        setTitretmeIzni(data?.etkin ?? false);
-      });
-    return () => { etkin = false; };
-  }, [benimId]);
 
   useEffect(() => {
     if (!benimId) return;
@@ -152,42 +137,6 @@ export default function Mesajlar() {
       void supabase.removeChannel(kanal);
     };
   }, [benimId, secilenId, sohbetBasladi, engelDurumu]);
-
-  async function titretmeGonder() {
-    if (!benimId || !secilenKisi || !titretmeIzni || titretmeGonderiliyor) return;
-    if (!cevrimiciKullanicilar.has(secilenKisi.kullanici_id)) {
-      setTitretmeSonuc("Bu kişi şu anda çevrimiçi görünmüyor.");
-      return;
-    }
-    const simdi = Date.now();
-    const sonGonderim = titretmeSonGonderimRef.current[secilenKisi.kullanici_id] ?? 0;
-    if (simdi - sonGonderim < 30_000) {
-      setTitretmeSonuc("Aynı kişiye yeniden titreşim göndermek için 30 saniye bekle.");
-      return;
-    }
-
-    setTitretmeGonderiliyor(true);
-    setTitretmeSonuc("");
-    const { error } = await supabase.rpc("dm_titretme_gonder", { p_alici_id: secilenKisi.kullanici_id });
-    setTitretmeGonderiliyor(false);
-    if (error) {
-      const mesaj = error.message;
-      setTitretmeSonuc(mesaj.includes("IKI_TARAF_ONAYI")
-        ? "Bu özellik için ikinizin de titreşim iznini açması gerekiyor."
-        : mesaj.includes("COK_SIK")
-          ? "Aynı kişiye yeniden göndermek için 30 saniye bekle."
-          : mesaj.includes("ALICI_LIMITI")
-            ? "Bu kullanıcı son bir dakikada yeterince titreşim aldı. Daha sonra tekrar dene."
-          : mesaj.includes("ONCE_SOHBET")
-            ? "Titreşim göndermeden önce bu kişiyle en az bir mesajlaşma başlat."
-            : mesaj.includes("ENGEL_VAR")
-              ? "Engel bulunan sohbetlerde titreşim gönderilemez."
-              : "Titreşim gönderilemedi. Biraz sonra tekrar dene.");
-      return;
-    }
-    titretmeSonGonderimRef.current[secilenKisi.kullanici_id] = simdi;
-    setTitretmeSonuc(`@${secilenKisi.takma_ad} kişisine titreşim gönderildi.`);
-  }
 
   function taslakDegisti(yeniTaslak: string) {
     setTaslak(yeniTaslak);
@@ -241,6 +190,20 @@ export default function Mesajlar() {
       if (!publicResult.data && !backupResult.data) {
         dmKimligiRef.current = null;
         setSifrelemeDurumu("kurulum");
+        try {
+          otoKurulumRef.current ??= sifrelemeyiOtomatikKur(uid);
+          const sonuc = await otoKurulumRef.current;
+          dmKimligiRef.current = sonuc.kimlik;
+          setYeniKurtarmaKodu((onceki) => onceki || sonuc.kod);
+          setSifrelemeDurumu("hazir");
+        } catch (kurulumHatasi) {
+          otoKurulumRef.current = null;
+          if (kurulumHatasi instanceof Error && kurulumHatasi.message === "VAR") {
+            setSifrelemeDurumu("kilitli");
+            return;
+          }
+          throw kurulumHatasi;
+        }
         return;
       }
       if (!publicResult.data || !backupResult.data) throw new Error("Şifreleme anahtarı kaydı eksik. Destek için site yöneticisine bildir.");
@@ -464,7 +427,6 @@ export default function Mesajlar() {
     setArama("");
     setTaslak("");
     setHata("");
-    setTitretmeSonuc("");
     setKarsiYaziyor(false);
     setKarsiParmakIzi("");
     setSikayetBilgisi("");
@@ -595,46 +557,6 @@ export default function Mesajlar() {
     ]);
   }
 
-  async function kullaniciyiEngelleVeyaAc() {
-    if (!secilenKisi || !benimId || engelGuncelleniyor || !engelSistemiHazir) return;
-    setEngelGuncelleniyor(true);
-    setHata("");
-    setSikayetBilgisi("");
-    const engeliKaldir = engelDurumu === "ben_engelledim";
-    const sonuc = engeliKaldir
-      ? await supabase
-          .from("dm_engellemeleri")
-          .delete()
-          .eq("engelleyen_id", benimId)
-          .eq("engellenen_id", secilenKisi.kullanici_id)
-      : await supabase.from("dm_engellemeleri").insert({
-          engelleyen_id: benimId,
-          engellenen_id: secilenKisi.kullanici_id,
-        });
-    setEngelGuncelleniyor(false);
-    if (sonuc.error) {
-      setHata("Engelleme işlemi yapılamadı. Biraz sonra tekrar dene.");
-      return;
-    }
-    if (engeliKaldir) {
-      void sohbetAc(secilenKisi);
-      return;
-    }
-    setEngelDurumu("ben_engelledim");
-    setAktifMesajlar([]);
-    aktifMesajlarRef.current = [];
-    mesajKaydirmaRef.current = null;
-    eskiMesajlarVarRef.current = false;
-    setEskiMesajlarVar(false);
-    setTaslak("");
-    setTumMesajlar((eski) => eski.filter((mesaj) =>
-      !(
-        (mesaj.gonderen_id === benimId && mesaj.alici_id === secilenKisi.kullanici_id) ||
-        (mesaj.gonderen_id === secilenKisi.kullanici_id && mesaj.alici_id === benimId)
-      )
-    ));
-  }
-
   async function dmSikayetGonder(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!secilenKisi || !sikayetMesajiId || !benimId || sikayetGonderiliyor) return;
@@ -660,6 +582,18 @@ export default function Mesajlar() {
     setSikayetAciklama("");
   }
 
+  async function kodlaAc(kod: string): Promise<string | null> {
+    if (!benimId) return "Oturum bulunamadı.";
+    try {
+      dmKimligiRef.current = await kodlaCihazdaAc(benimId, kod);
+      setSifrelemeDurumu("hazir");
+      if (aktifSohbetRef.current) void sohbetMesajlariniGetir(benimId, aktifSohbetRef.current);
+      return null;
+    } catch (e) {
+      return e instanceof Error ? e.message : "Kurtarma kodu yanlış.";
+    }
+  }
+
   return (
     <main data-app-theme="light" className="mx-auto flex min-h-[calc(100dvh-64px)] w-full max-w-screen-2xl flex-col px-3 pt-4 pb-28 text-slate-100 sm:px-6 sm:pt-7 xl:px-8">
       <header className="mb-5 border-b border-white/10 pb-4">
@@ -667,7 +601,7 @@ export default function Mesajlar() {
         <h1 className="mt-2 text-3xl font-bold tracking-tight">Mesajların</h1>
       </header>
 
-
+      <KnowledgeSistemMesaji yeniKod={yeniKurtarmaKodu} kapat={() => setYeniKurtarmaKodu("")} kilitli={sifrelemeDurumu === "kilitli"} ac={kodlaAc} />
 
       <section className="grid min-h-[65dvh] flex-1 overflow-hidden border-y border-white/10 bg-transparent lg:h-[calc(100dvh-15rem)] lg:min-h-[28rem] lg:grid-cols-[20rem_minmax(0,1fr)]">
         <SohbetListesi {...{ arama, setArama, hata, secilenKisi, aramaSonuclari, sonSohbetler, tumMesajlar, benimId, cevrimiciKullanicilar, yukleniyor, sohbetAc, secilenId }} />
@@ -678,7 +612,7 @@ export default function Mesajlar() {
               listeyeDon={() => { setSecilenId(""); aktifSohbetRef.current = ""; }}
               sikayetAc={(mesajId) => { setSikayetMesajiId(mesajId); setSikayetNedeni("spam"); setSikayetAciklama(""); setSikayetBilgisi(""); }}
               mesajKutusuKaydi={mesajKutusuKaydi}
-              {...{ secilenKisi, karsiYaziyorGoster, cevrimiciKullanicilar, sifrelemeDurumu, karsiAnahtar, karsiParmakIzi, titretmeIzni, titretmeGonder, titretmeGonderiliyor, titretmeSonuc, engelDurumu, engelSistemiHazir, kullaniciyiEngelleVeyaAc, engelGuncelleniyor, sifrelemeHatasi, aktifMesajlar, benimId, mesajSonu, mesajKutusu, eskiMesajlarVar, eskiMesajlarYukleniyor, mesajGonder, hata, taslak, taslakDegisti, gonderiliyor }}
+              {...{ secilenKisi, karsiYaziyorGoster, sifrelemeDurumu, karsiAnahtar, karsiParmakIzi, engelDurumu, engelSistemiHazir, engelGuncelleniyor, sifrelemeHatasi, aktifMesajlar, benimId, mesajSonu, mesajKutusu, eskiMesajlarVar, eskiMesajlarYukleniyor, mesajGonder, hata, taslak, taslakDegisti, gonderiliyor }}
             />
           ) : (
             <div className="m-auto max-w-sm px-6 py-16 text-center">

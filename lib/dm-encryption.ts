@@ -56,6 +56,20 @@ async function parolaAnahtari(parola: string, salt: Uint8Array<ArrayBuffer>) {
   );
 }
 
+const KOD_ALFABESI = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/** Cihazda üretilir; sunucuya gönderilmez. 24 karakter ≈ 120 bit. */
+export function kurtarmaKoduUret() {
+  const bytes = cryptoApi().getRandomValues(new Uint8Array(24));
+  const harfler = Array.from(bytes, (b) => KOD_ALFABESI[b % KOD_ALFABESI.length]);
+  return Array.from({ length: 6 }, (_, i) => harfler.slice(i * 4, i * 4 + 4).join("")).join("-");
+}
+
+export function kurtarmaKodunuDuzenle(kod: string) {
+  const temiz = kod.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return temiz.match(/.{1,4}/g)?.join("-") ?? "";
+}
+
 export async function yeniDmKimligiOlustur(parola: string): Promise<{ kimlik: DmIdentity; yedek: DmKeyBackup }> {
   const api = cryptoApi();
   const pair = await api.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
